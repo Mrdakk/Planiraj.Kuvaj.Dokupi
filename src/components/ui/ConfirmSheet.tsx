@@ -1,8 +1,9 @@
 import { StyleSheet, Text } from 'react-native';
-import { colors, spacing, typography } from '@/constants/theme';
+import { colors, typography } from '@/constants/theme';
 import { AppSheet, SheetFooter } from '@/components/ui/AppSheet';
+import { sentenceCase } from '@/lib/sentenceCase';
 
-type ConfirmVariant = 'danger' | 'success' | 'warning';
+type ConfirmVariant = 'danger' | 'warning';
 
 export function ConfirmSheet({
   visible,
@@ -32,6 +33,8 @@ export function ConfirmSheet({
       visible={visible}
       onClose={onCancel}
       title={title}
+      icon={variant === 'danger' ? 'trash-outline' : hideCancel ? 'alert-circle-outline' : 'help-circle-outline'}
+      tone={variant === 'danger' ? 'danger' : 'primary'}
       footer={
         <SheetFooter
           cancelLabel={cancelLabel}
@@ -43,7 +46,7 @@ export function ConfirmSheet({
         />
       }
     >
-      <Text style={styles.message}>{message}</Text>
+      <Text style={styles.message}>{sentenceCase(message)}</Text>
     </AppSheet>
   );
 }
@@ -52,7 +55,5 @@ const styles = StyleSheet.create({
   message: {
     ...typography.body,
     color: colors.textSecondary,
-    lineHeight: 24,
-    paddingBottom: spacing.sm,
   },
 });

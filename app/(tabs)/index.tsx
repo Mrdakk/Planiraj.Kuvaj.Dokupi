@@ -6,7 +6,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
+import { Chip } from '@/components/ui/Chip';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
+import { IconButton } from '@/components/ui/IconButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SyncBadge } from '@/components/ui/SyncBadge';
 import { SkeletonList } from '@/components/ui/SkeletonList';
@@ -14,7 +17,7 @@ import { StatusPill, StockPill } from '@/components/ui/StockPill';
 import { useToast } from '@/components/ui/Toast';
 import type { MealType } from '@/constants/categories';
 import { getRecipeEmoji } from '@/constants/emojis';
-import { colors, hit, iconSize, layout, radii, shadows, spacing, typography } from '@/constants/theme';
+import { colors, hit, iconSize, layout, mealColors, radii, shadows, spacing, typography } from '@/constants/theme';
 import { CookMealSheet } from '@/features/cooking/CookMealSheet';
 import { AddMealSheet } from '@/features/planner/AddMealSheet';
 import { missingCountByMeal } from '@/features/planner/mealStock';
@@ -234,32 +237,14 @@ export default function PlanScreen() {
         onRightPress={() => router.push('/settings')}
       >
         <View style={styles.weekNav}>
-          <View style={styles.weekRange}>
-            <Pressable
-              onPress={goPreviousWeek}
-              accessibilityRole="button"
-              accessibilityLabel="Prethodna nedelja"
-              style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}
-            >
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.text} />
-            </Pressable>
-            <Text style={styles.weekTitle} accessibilityHint={formatWeekRange(weekStart)}>
+          <IconButton icon="chevron-back" label="Prethodna nedelja" onPress={goPreviousWeek} />
+          <View style={styles.weekMiddle}>
+            <Text style={styles.weekTitle} numberOfLines={1} accessibilityHint={formatWeekRange(weekStart)}>
               {formatWeekNavRange(weekStart)}
             </Text>
-            <Pressable
-              onPress={goNextWeek}
-              accessibilityRole="button"
-              accessibilityLabel="Sledeća nedelja"
-              style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}
-            >
-              <Ionicons name="chevron-forward" size={iconSize.md} color={colors.text} />
-            </Pressable>
+            {!isThisWeek ? <Chip label="Danas" onPress={goThisWeek} /> : null}
           </View>
-          {!isThisWeek ? (
-            <Pressable onPress={goThisWeek} accessibilityRole="button" hitSlop={hit.slop}>
-              <Text style={styles.todayLink}>Danas</Text>
-            </Pressable>
-          ) : null}
+          <IconButton icon="chevron-forward" label="Sledeća nedelja" onPress={goNextWeek} />
         </View>
       </ScreenHeader>
 
@@ -281,6 +266,9 @@ export default function PlanScreen() {
         >
           {weekMeals.length === 0 && !weekIsOver ? (
             <View style={styles.emptyWeek}>
+              <View style={styles.emptyIcon}>
+                <Ionicons name="sparkles" size={iconSize.md} color={colors.primary} />
+              </View>
               <Text style={styles.emptyTitle}>Nedelja je prazna</Text>
               <Text style={styles.emptyText}>
                 {repeatPlan.length > 0
@@ -297,7 +285,7 @@ export default function PlanScreen() {
               {(recipes ?? []).length > 0 ? (
                 <Button
                   title="Predloži ručkove"
-                  variant="secondary"
+                  variant={repeatPlan.length > 0 ? 'outline' : 'primary'}
                   onPress={() => void suggestWeek()}
                   disabled={busy}
                 />
@@ -327,10 +315,12 @@ export default function PlanScreen() {
                 ]}
               >
                 <View style={styles.dayLabel}>
-                  <Text style={[styles.dayName, isToday && styles.todayText]}>{isToday ? 'Danas' : parts.day}</Text>
-                  <Text style={[styles.dayNumber, isToday && styles.todayText]}>
-                    {parseISODate(date)?.getDate() ?? ''}
-                  </Text>
+                  <Text style={[styles.dayName, isToday && styles.todayName]}>{isToday ? 'Danas' : parts.day}</Text>
+                  <View style={[styles.dayCircle, isToday && styles.todayCircle]}>
+                    <Text style={[styles.dayNumber, isToday && styles.todayNumber]}>
+                      {parseISODate(date)?.getDate() ?? ''}
+                    </Text>
+                  </View>
                 </View>
                 <View style={styles.dayMeals}>
                   {dayMeals.map((meal) => (
@@ -347,18 +337,24 @@ export default function PlanScreen() {
                       onCook={() => setCooking(meal)}
                     />
                   ))}
-                  {daySlots.map((slot) => (
-                    <Pressable
-                      key={slot.mealType}
-                      onPress={() => setAdding(slot)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Dodaj ${slot.mealType.toLowerCase()} za ${parts.day}`}
-                      style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
-                    >
-                      <Ionicons name="add" size={18} color={colors.textMuted} />
-                      <Text style={styles.slotText}>{slot.mealType}</Text>
-                    </Pressable>
-                  ))}
+                  {daySlots.length > 0 ? (
+                    <View style={styles.slots}>
+                      {daySlots.map((slot) => (
+                        <Pressable
+                          key={slot.mealType}
+                          onPress={() => setAdding(slot)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Dodaj ${slot.mealType.toLowerCase()} za ${parts.day}`}
+                          style={({ pressed }) => [styles.slot, pressed && styles.slotPressed]}
+                        >
+                          <Ionicons name="add" size={iconSize.sm} color={mealColors[slot.mealType].strong} />
+                          <Text style={styles.slotText} numberOfLines={1}>
+                            {slot.mealType}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
                   {!past && daySlots.length === 0 ? (
                     <Pressable
                       onPress={() => setAdding({ date, mealType: 'Užina' })}
@@ -366,7 +362,7 @@ export default function PlanScreen() {
                       accessibilityLabel={`Dodaj još jedan obrok za ${parts.day}`}
                       style={({ pressed }) => [styles.more, pressed && styles.pressed]}
                     >
-                      <Ionicons name="add" size={16} color={colors.textMuted} />
+                      <Ionicons name="add" size={iconSize.xs} color={colors.textMuted} />
                       <Text style={styles.moreText}>Još obrok</Text>
                     </Pressable>
                   ) : null}
@@ -375,7 +371,7 @@ export default function PlanScreen() {
             );
           })}
           {weekIsOver && weekMeals.length === 0 ? (
-            <Text style={styles.emptyText}>U ovoj nedelji nije bilo obroka.</Text>
+            <Text style={styles.overText}>U ovoj nedelji nije bilo obroka.</Text>
           ) : null}
         </ScrollView>
       )}
@@ -420,6 +416,7 @@ function MealCard({
 }) {
   const isNote = !meal.recipeId;
   const name = isNote ? meal.notes?.trim() || 'Beleška' : recipe?.name ?? 'Obrisan recept';
+  const palette = mealColors[meal.mealType];
   const lift = useRef(new Animated.Value(0)).current;
   const [lifted, setLifted] = useState(false);
   const isLifted = useRef(false);
@@ -473,22 +470,24 @@ function MealCard({
       accessibilityHint={meal.isCooked ? undefined : 'Dugim pritiskom se pomera na drugi dan'}
       style={({ pressed }) => [styles.mealMain, pressed && styles.pressed]}
     >
-      <EmojiBadge emoji={isNote ? '📝' : getRecipeEmoji(name, recipe?.emoji)} size={layout.listEmoji} name={name} />
+      <EmojiBadge emoji={isNote ? '📝' : getRecipeEmoji(name, recipe?.emoji)} tint={palette.soft} name={name} />
       <View style={styles.mealText}>
-        <Text style={styles.mealType}>
-          {meal.mealType}
-          {meal.isCooked ? ' · skuvano' : ''}
-          {cookName ? ` · kuva ${cookName}` : ''}
-        </Text>
-        <Text style={styles.mealName} numberOfLines={1}>
+        <View style={styles.mealTop}>
+          <Text style={styles.mealMeta} numberOfLines={1}>
+            <Text style={[styles.mealType, { color: palette.strong }]}>{meal.mealType}</Text>
+            {meal.isCooked ? ' · skuvano' : ''}
+            {cookName ? ` · kuva ${cookName}` : ''}
+          </Text>
+          {isNote ? (
+            <StatusPill label="Beleška" tone="neutral" />
+          ) : meal.isCooked ? null : recipe && missingCount !== null ? (
+            <StockPill missingCount={missingCount} />
+          ) : null}
+        </View>
+        <Text style={[styles.mealName, meal.isCooked && styles.mealNameCooked]} numberOfLines={2}>
           {name}
         </Text>
       </View>
-      {isNote ? (
-        <StatusPill label="Beleška" tone="neutral" />
-      ) : meal.isCooked ? null : recipe && missingCount !== null ? (
-        <StockPill missingCount={missingCount} />
-      ) : null}
     </Pressable>
       {!isNote && recipe ? (
         <Pressable
@@ -496,9 +495,9 @@ function MealCard({
           hitSlop={hit.slop}
           accessibilityRole="button"
           accessibilityLabel={meal.isCooked ? `${name} je skuvano` : `Označi ${name} kao skuvano`}
-          style={[styles.cookCircle, meal.isCooked && styles.cookCircleDone]}
+          style={({ pressed }) => [styles.cook, pressed && styles.pressed]}
         >
-          {meal.isCooked ? <Ionicons name="checkmark" size={18} color={colors.onPrimary} /> : null}
+          <CheckMark checked={meal.isCooked} size={32} />
         </Pressable>
       ) : null}
     </Animated.View>
@@ -514,44 +513,50 @@ const styles = StyleSheet.create({
   weekNav: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    minHeight: layout.controlHeight,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  weekRange: {
+  weekMiddle: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: -spacing.md,
-  },
-  arrow: {
-    width: hit.min,
-    height: hit.min,
-    alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.md,
   },
   weekTitle: {
-    ...typography.body,
-    fontWeight: '600',
+    ...typography.bodyStrong,
     color: colors.text,
-  },
-  todayLink: {
-    ...typography.body,
-    fontWeight: '700',
-    color: colors.primary,
+    flexShrink: 1,
   },
   pressed: {
     opacity: 0.7,
   },
   list: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: layout.fabClearance,
-    gap: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.lg,
   },
   emptyWeek: {
     gap: spacing.sm,
     padding: spacing.lg,
-    borderRadius: radii.card,
+    borderRadius: radii.hero,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  emptyIcon: {
+    width: layout.listEmoji,
+    height: layout.listEmoji,
+    borderRadius: radii.field,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
   },
   emptyTitle: {
     ...typography.h2,
@@ -560,11 +565,17 @@ const styles = StyleSheet.create({
   emptyText: {
     ...typography.bodySmall,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  overText: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    paddingVertical: spacing.xxl,
   },
   day: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   dayLifted: {
     zIndex: 10,
@@ -575,7 +586,7 @@ const styles = StyleSheet.create({
   },
   mealLifted: {
     zIndex: 10,
-    opacity: 0.92,
+    opacity: 0.95,
     ...shadows.lg,
   },
   pastDay: {
@@ -584,18 +595,32 @@ const styles = StyleSheet.create({
   dayLabel: {
     width: layout.weekDayColumn,
     alignItems: 'center',
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
   dayName: {
     ...typography.label,
     color: colors.textMuted,
   },
+  todayName: {
+    color: colors.primary,
+  },
+  dayCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayCircle: {
+    backgroundColor: colors.primary,
+    marginTop: spacing.xxs,
+  },
   dayNumber: {
     ...typography.h2,
     color: colors.text,
   },
-  todayText: {
-    color: colors.primary,
+  todayNumber: {
+    color: colors.onPrimary,
   },
   dayMeals: {
     flex: 1,
@@ -608,7 +633,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 60,
+    minHeight: layout.rowHeight,
     paddingVertical: spacing.sm,
   },
   meal: {
@@ -623,54 +648,67 @@ const styles = StyleSheet.create({
   },
   mealCooked: {
     backgroundColor: colors.cookedSurface,
+    borderColor: colors.cookedBorder,
   },
   mealText: {
     flex: 1,
     minWidth: 0,
   },
-  mealType: {
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  mealName: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  cookCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cookCircleDone: {
-    backgroundColor: colors.success,
-    borderColor: colors.success,
-  },
-  slot: {
+  mealTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  mealMeta: {
+    ...typography.caption,
+    flexShrink: 1,
+    color: colors.textMuted,
+  },
+  mealType: {
+    ...typography.label,
+  },
+  mealName: {
+    ...typography.bodyStrong,
+    color: colors.text,
+  },
+  mealNameCooked: {
+    color: colors.textSecondary,
+  },
+  cook: {
+    minHeight: hit.min,
+    justifyContent: 'center',
+  },
+  slots: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  slot: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.xs,
     minHeight: hit.min,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     borderRadius: radii.card,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
+  },
+  slotPressed: {
+    backgroundColor: colors.surface,
   },
   slotText: {
-    ...typography.bodySmall,
-    fontWeight: '600',
-    color: colors.textMuted,
+    ...typography.bodySmallStrong,
+    color: colors.textSecondary,
   },
   more: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: hit.min - spacing.sm,
+    minHeight: hit.min - spacing.md,
     alignSelf: 'flex-start',
     paddingHorizontal: spacing.sm,
   },

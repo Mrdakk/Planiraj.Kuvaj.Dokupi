@@ -2,10 +2,15 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { colors, spacing, typography } from '@/constants/theme';
+import { ListGroup } from '@/components/ui/ListGroup';
+import { ListRow } from '@/components/ui/ListRow';
+import { SkeletonList } from '@/components/ui/SkeletonList';
+import { getIngredientEmoji } from '@/constants/emojis';
+import { colors, fonts, iconSize, radii, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { buildMealCookView } from '@/features/cooking/cookView';
 import { CookMealSheet } from '@/features/cooking/CookMealSheet';
 import { useIngredients } from '@/hooks/useIngredients';
@@ -28,7 +33,7 @@ export default function CookModeScreen() {
   if (!meal || !recipe) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <EmptyState title="Učitavanje" message="Recept se otvara." icon="restaurant-outline" />
+        <SkeletonList />
       </SafeAreaView>
     );
   }
@@ -43,35 +48,56 @@ export default function CookModeScreen() {
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <Stack.Screen options={{ title: recipe.name }} />
       <View style={styles.progress}>
-        <View style={[styles.progressFill, { width: `${((index + 1) / Math.max(total, 1)) * 100}%` }]} />
+        {steps.map((_step, position) => (
+          <View key={position} style={[styles.segment, position <= index && styles.segmentDone]} />
+        ))}
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         {onIngredients ? (
           <>
-            <Text style={styles.kicker}>Pre nego što počneš</Text>
-            <Text style={styles.heading}>Pripremi sastojke: {formatServings(view.servings)}</Text>
-            {view.ingredients.map((item) => (
-              <Text key={item.id} style={styles.ingredient}>
-                {formatAmount(item.quantity, item.unit)} {item.name}
-              </Text>
-            ))}
+            <View style={styles.kicker}>
+              <Text style={styles.kickerText}>Pre nego što počneš</Text>
+            </View>
+            <Text style={styles.heading}>Pripremi sastojke</Text>
+            <Text style={styles.servings}>{formatServings(view.servings)}</Text>
+            <ListGroup style={styles.ingredients}>
+              {view.ingredients.map((item) => {
+                const ingredient = ingredients?.find((row) => row.id === item.ingredientId);
+                return (
+                  <ListRow
+                    key={item.id}
+                    emoji={getIngredientEmoji(item.name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
+                    tint={categoryTint(ingredient?.category)}
+                    title={item.name}
+                    subtitle={item.notes ?? undefined}
+                    trailing={formatAmount(item.quantity, item.unit)}
+                    trailingColor={colors.text}
+                  />
+                );
+              })}
+            </ListGroup>
           </>
         ) : (
           <>
-            <Text style={styles.kicker}>
-              Korak {index + 1} od {total}
-            </Text>
+            <View style={styles.kicker}>
+              <Text style={styles.kickerText}>
+                Korak {index + 1} od {total}
+              </Text>
+            </View>
             <Text style={styles.step}>{steps[index]}</Text>
           </>
         )}
-        <Text style={styles.awake}>Ekran ostaje upaljen dok kuvaš.</Text>
+        <View style={styles.awake}>
+          <Ionicons name="sunny-outline" size={iconSize.xs} color={colors.textMuted} />
+          <Text style={styles.awakeText}>Ekran ostaje upaljen dok kuvaš.</Text>
+        </View>
       </ScrollView>
       <View style={styles.buttons}>
         <Button
           title={onIngredients ? 'Zatvori' : 'Nazad'}
-          variant="secondary"
+          variant="outline"
           onPress={() => (onIngredients ? router.back() : setIndex((value) => value - 1))}
-          style={styles.button}
+          style={styles.back}
         />
         <Button
           title={total === 0 || isLast ? (meal.isCooked ? 'Gotovo' : 'Skuvano') : onIngredients ? 'Počni' : 'Dalje'}
@@ -83,7 +109,7 @@ export default function CookModeScreen() {
             }
             setIndex((value) => value + 1);
           }}
-          style={styles.button}
+          style={styles.next}
         />
       </View>
       <CookMealSheet
@@ -103,52 +129,78 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   progress: {
-    height: 5,
-    backgroundColor: colors.surfaceRaised,
-    marginHorizontal: spacing.lg,
-    borderRadius: 3,
-    overflow: 'hidden',
+    flexDirection: 'row',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
   },
-  progressFill: {
-    height: '100%',
+  segment: {
+    flex: 1,
+    height: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.track,
+  },
+  segmentDone: {
     backgroundColor: colors.primary,
   },
   content: {
-    padding: spacing.xl,
-    gap: spacing.md,
+    padding: spacing.lg,
+    paddingTop: spacing.xxl,
+    gap: spacing.sm,
   },
   kicker: {
-    ...typography.h3,
-    color: colors.primary,
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  kickerText: {
+    ...typography.bodySmallStrong,
+    color: colors.primaryStrong,
   },
   heading: {
     ...typography.h1,
     color: colors.text,
   },
-  step: {
-    fontFamily: typography.h1.fontFamily,
-    fontSize: 28,
-    lineHeight: 38,
-    color: colors.text,
+  servings: {
+    ...typography.body,
+    color: colors.textSecondary,
   },
-  ingredient: {
-    fontSize: 20,
-    lineHeight: 28,
-    fontFamily: typography.body.fontFamily,
+  ingredients: {
+    marginTop: spacing.sm,
+  },
+  /** Read from across the kitchen, so it is the one text outside the type scale. */
+  step: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    lineHeight: 42,
     color: colors.text,
   },
   awake: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.lg,
+  },
+  awakeText: {
     ...typography.bodySmall,
     color: colors.textMuted,
-    marginTop: spacing.lg,
   },
   buttons: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     padding: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
-  button: {
+  back: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 58,
+  },
+  next: {
+    flex: 1.6,
+    minHeight: 58,
   },
 });

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppSheet, SheetFooter } from '@/components/ui/AppSheet';
 import { Input } from '@/components/ui/Input';
-import { colors } from '@/constants/theme';
 import { canonicalIngredientName } from '@/lib/ingredientNames';
 
 export function IngredientRenameSheet({
@@ -28,7 +27,7 @@ export function IngredientRenameSheet({
     <AppSheet
       visible={visible}
       onClose={onClose}
-      title="Preimenuj namirnicu"
+      title={initialName ? 'Preimenuj namirnicu' : 'Nova namirnica'}
       subtitle="Novo ime ide u kuhinju ako ga još nema."
       icon="create-outline"
       footer={
@@ -51,7 +50,6 @@ export function IngredientRenameSheet({
         placeholder="npr. So"
         autoCapitalize="sentences"
         autoCorrect
-        style={{ backgroundColor: colors.sheetField }}
       />
     </AppSheet>
   );

@@ -1,10 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
+import { ListGroup } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { StatusPill } from '@/components/ui/StockPill';
 import { getIngredientEmoji } from '@/constants/emojis';
-import { colors, radii, spacing, typography } from '@/constants/theme';
+import { colors, iconSize } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { buildConsumptionPreview } from '@/features/cooking/service';
 import { queryKeys } from '@/hooks/queryKeys';
 import { formatAmount } from '@/lib/formatQuantity';
@@ -76,11 +79,10 @@ export function IngredientStockList({
 
   return (
     <View>
-      <Text style={styles.title}>
+      <SectionTitle detail={!hideStatus && stock ? (missingCount > 0 ? `fali ${missingCount}` : 'sve imaš') : undefined}>
         Sastojci
-        {!hideStatus && stock ? (missingCount > 0 ? ` · fali ${missingCount}` : ' · sve imaš') : ''}
-      </Text>
-      <View style={styles.group}>
+      </SectionTitle>
+      <ListGroup>
         {sorted.map((line) => {
           const ingredient = ingredientById.get(line.ingredientId);
           const name = displayIngredientName(line.name || ingredient?.name || 'Sastojak');
@@ -90,6 +92,7 @@ export function IngredientStockList({
             <ListRow
               key={line.id}
               emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
+              tint={categoryTint(ingredient?.category)}
               title={name}
               subtitle={[formatAmount(line.quantity, line.unit), line.notes].filter(Boolean).join(' · ')}
               trailing={missing > 0 ? (presence ? 'nema' : `fali ${formatAmount(missing, line.unit)}`) : undefined}
@@ -98,28 +101,18 @@ export function IngredientStockList({
                 line.optional ? (
                   <StatusPill label="Po želji" tone="neutral" />
                 ) : missing === 0 && stock && !hideStatus ? (
-                  <Ionicons name="checkmark" size={20} color={colors.success} accessibilityLabel="imaš" />
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={iconSize.md}
+                    color={colors.success}
+                    accessibilityLabel="imaš"
+                  />
                 ) : null
               }
             />
           );
         })}
-      </View>
+      </ListGroup>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    ...typography.overline,
-    color: colors.success,
-    marginBottom: spacing.sm,
-  },
-  group: {
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-});

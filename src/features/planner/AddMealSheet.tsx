@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppSheet } from '@/components/ui/AppSheet';
 import { Button } from '@/components/ui/Button';
 import { ChipRow } from '@/components/ui/ChipRow';
+import { Input } from '@/components/ui/Input';
+import { ListGroup } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
-import { Stepper } from '@/components/ui/Stepper';
+import { SearchField } from '@/components/ui/SearchField';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { StepperRow } from '@/components/ui/Stepper';
 import { StockPill } from '@/components/ui/StockPill';
 import { useToast } from '@/components/ui/Toast';
 import { mealTypes, type MealType } from '@/constants/categories';
 import { getRecipeEmoji } from '@/constants/emojis';
-import { colors, hit, layout, radii, spacing, typography } from '@/constants/theme';
+import { colors, spacing, typography } from '@/constants/theme';
+import { recipeTint } from '@/constants/tints';
 import { addMeal, deleteMeal, ensureMealPlanForDate } from '@/features/planner/service';
 import { recipeHasMealType } from '@/features/recipes/classification';
 import { recipeMatchesSearch } from '@/features/recipes/search';
@@ -117,7 +121,9 @@ export function AddMealSheet({
       <ListRow
         key={recipe.id}
         emoji={getRecipeEmoji(recipe.name, recipe.emoji)}
+        tint={recipeTint(recipe.mealTypes)}
         title={recipe.name}
+        favorite={recipe.isFavorite}
         subtitle={recipe.prepTimeMinutes ? `${recipe.prepTimeMinutes} min` : formatServings(recipe.baseServings)}
         badge={recipeStock && recipeStock.total > 0 ? <StockPill missingCount={recipeStock.missingCount} /> : null}
         onPress={() => void add(recipe)}
@@ -131,79 +137,70 @@ export function AddMealSheet({
       visible={target !== null}
       onClose={onClose}
       title={target ? `${mealType} · ${formatShortDay(target.date)}` : 'Dodaj obrok'}
-      subtitle="Dodir na recept ga dodaje u plan."
-      icon="add-circle-outline"
+      subtitle={noteMode ? 'Beleška ne menja kupovinu ni kuhinju.' : 'Dodir na recept ga dodaje u plan.'}
+      icon={noteMode ? 'create-outline' : 'restaurant-outline'}
+      header={
+        <View style={styles.header}>
+          <ChipRow
+            items={mealTypes}
+            selected={mealType}
+            onSelect={(value) => value && setMealType(value as MealType)}
+            allowDeselect={false}
+            padded={false}
+          />
+          {noteMode ? null : (
+            <>
+              <StepperRow
+                label="Porcije"
+                value={String(servings)}
+                onMinus={() => setServings((value) => Math.max(1, value - 1))}
+                onPlus={() => setServings((value) => Math.min(30, value + 1))}
+                minusDisabled={servings <= 1}
+              />
+              <SearchField value={search} onChangeText={setSearch} placeholder="Traži recept" />
+            </>
+          )}
+        </View>
+      }
     >
-      <ChipRow
-        items={mealTypes}
-        selected={mealType}
-        onSelect={(value) => value && setMealType(value as MealType)}
-        allowDeselect={false}
-        padded={false}
-      />
-      <View style={styles.servings}>
-        <Text style={styles.servingsLabel}>Porcije</Text>
-        <Stepper
-          label="Porcije"
-          value={String(servings)}
-          onMinus={() => setServings((value) => Math.max(1, value - 1))}
-          onPlus={() => setServings((value) => Math.min(30, value + 1))}
-          minusDisabled={servings <= 1}
-        />
-      </View>
-
       {noteMode ? (
         <View style={styles.note}>
-          <TextInput
+          <Input
+            label="Beleška"
             value={note}
             onChangeText={setNote}
             placeholder="npr. Pica napolju, ostaci, kod bake"
-            placeholderTextColor={colors.textMuted}
-            style={[styles.input, styles.noteInput]}
             autoFocus
             returnKeyType="done"
             onSubmitEditing={() => void add(null)}
           />
           <Button title="Dodaj belešku" onPress={() => void add(null)} loading={busy} disabled={!note.trim()} />
-          <Text style={styles.hint}>Beleška ne menja kupovinu ni kuhinju.</Text>
+          <Button title="Ipak recept" variant="ghost" onPress={() => setNoteMode(false)} />
         </View>
       ) : (
         <>
-          <View style={styles.search}>
-            <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Traži recept"
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-              autoCorrect={false}
-            />
-          </View>
           {suggested.length > 0 ? (
-            <>
-              <Text style={styles.groupLabel}>Iz onoga što imaš</Text>
-              <View style={styles.group}>{suggested.map(recipeRow)}</View>
-            </>
+            <View>
+              <SectionTitle>Iz onoga što imaš</SectionTitle>
+              <ListGroup>{suggested.map(recipeRow)}</ListGroup>
+            </View>
           ) : null}
           {others.length > 0 ? (
-            <>
-              <Text style={styles.groupLabel}>{suggested.length > 0 ? 'Ostali' : 'Recepti'}</Text>
-              <View style={styles.group}>{others.map(recipeRow)}</View>
-            </>
+            <View>
+              <SectionTitle>{suggested.length > 0 ? 'Ostali' : 'Recepti'}</SectionTitle>
+              <ListGroup>{others.map(recipeRow)}</ListGroup>
+            </View>
           ) : (
             <Text style={styles.hint}>
               {(recipes ?? []).length === 0 ? 'Još nemaš recepata. Dodaj ih na tabu Recepti.' : 'Nema recepta za ovu pretragu.'}
             </Text>
           )}
-          <Pressable
+          <Button
+            title="Bez recepta, samo beleška"
+            icon="create-outline"
+            variant="ghost"
             onPress={() => setNoteMode(true)}
-            style={({ pressed }) => [styles.noteLink, pressed && styles.pressed]}
-            accessibilityRole="button"
-          >
-            <Ionicons name="create-outline" size={18} color={colors.primary} />
-            <Text style={styles.noteLinkText}>Bez recepta, samo beleška</Text>
-          </Pressable>
+          />
         </>
       )}
     </AppSheet>
@@ -211,76 +208,16 @@ export function AddMealSheet({
 }
 
 const styles = StyleSheet.create({
-  servings: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
-  },
-  servingsLabel: {
-    ...typography.h3,
-    color: colors.text,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    minHeight: layout.controlHeight,
-    borderRadius: radii.field,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  input: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-    paddingVertical: spacing.sm,
-  },
-  groupLabel: {
-    ...typography.overline,
-    color: colors.success,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  group: {
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  noteLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: hit.min,
-    marginTop: spacing.md,
-  },
-  noteLinkText: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.primary,
+  header: {
+    gap: spacing.md,
   },
   note: {
     gap: spacing.md,
   },
-  noteInput: {
-    flex: 0,
-    minHeight: layout.controlHeight,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.field,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
   hint: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  pressed: {
-    opacity: 0.7,
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    paddingVertical: spacing.lg,
   },
 });

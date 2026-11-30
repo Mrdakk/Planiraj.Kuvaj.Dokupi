@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppSheet } from '@/components/ui/AppSheet';
 import { Button } from '@/components/ui/Button';
+import { FieldRow } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { UnitPicker } from '@/components/ui/UnitPicker';
@@ -13,6 +14,7 @@ import { nowISO } from '@/database/repository';
 import { invalidateAfterShoppingChange } from '@/hooks/invalidate';
 import { displayIngredientName } from '@/lib/ingredientNames';
 import { formatEditableQuantity, parsePositiveQuantity } from '@/lib/formatQuantity';
+import { sentenceCase } from '@/lib/sentenceCase';
 import { generateUUID } from '@/lib/uuid';
 import { ingredientRepository, shoppingItemRepository } from '@/services/repositories';
 import { updateShoppingItemDetails } from './service';
@@ -84,8 +86,19 @@ export function ShoppingItemSheet({
   };
 
   return (
-    <AppSheet visible={item !== null} onClose={onClose} title={name} icon="cart-outline">
-      <View style={styles.row}>
+    <AppSheet
+      visible={item !== null}
+      onClose={onClose}
+      title={sentenceCase(name)}
+      icon="cart-outline"
+      footer={
+        <View style={styles.actions}>
+          <Button title="Sačuvaj" onPress={save} loading={saving} disabled={parsed === null} />
+          <Button title="Skloni sa liste" variant="ghost" icon="trash-outline" onPress={() => void remove()} />
+        </View>
+      }
+    >
+      <FieldRow>
         <View style={styles.half}>
           <Input
             label="Količina"
@@ -98,7 +111,7 @@ export function ShoppingItemSheet({
         <View style={styles.half}>
           <UnitPicker value={unit} onChange={setUnit} />
         </View>
-      </View>
+      </FieldRow>
       {ingredient ? (
         <ToggleRow
           label="Ovo je pakovanje"
@@ -107,24 +120,15 @@ export function ShoppingItemSheet({
           onValueChange={setRememberPack}
         />
       ) : null}
-      <View style={styles.actions}>
-        <Button title="Sačuvaj" onPress={save} loading={saving} disabled={parsed === null} />
-        <Button title="Skloni sa liste" variant="ghost" onPress={() => void remove()} />
-      </View>
     </AppSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
   half: {
     flex: 1,
   },
   actions: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
+    gap: spacing.xs,
   },
 });

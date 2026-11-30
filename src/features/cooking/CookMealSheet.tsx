@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppSheet, SheetFooter } from '@/components/ui/AppSheet';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { amountStep, Stepper } from '@/components/ui/Stepper';
 import { useToast } from '@/components/ui/Toast';
+import { Toggle } from '@/components/ui/Toggle';
 import { getIngredientEmoji } from '@/constants/emojis';
-import { colors, layout, spacing, typography } from '@/constants/theme';
+import { colors, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import {
   buildConsumptionPreview,
   consumeMeal,
@@ -16,6 +19,7 @@ import {
 import { invalidateAfterMealChange } from '@/hooks/invalidate';
 import { formatAmount } from '@/lib/formatQuantity';
 import { displayIngredientName } from '@/lib/ingredientNames';
+import { sentenceCase } from '@/lib/sentenceCase';
 import type { Ingredient, Meal, Recipe } from '@/types';
 
 function roundAmount(value: number): number {
@@ -118,7 +122,7 @@ export function CookMealSheet({
       <EmojiBadge
         emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
         name={name}
-        size={layout.listEmoji}
+        tint={categoryTint(ingredient?.category)}
       />
     );
   };
@@ -129,7 +133,8 @@ export function CookMealSheet({
       onClose={onClose}
       title={recipe ? `Skuvano: ${recipe.name}` : 'Skuvano'}
       subtitle="Ovoliko skidam iz kuhinje. Promeni ako je bilo drugačije."
-      icon="restaurant-outline"
+      icon="checkmark-circle-outline"
+      tone="success"
       footer={
         <SheetFooter
           confirmLabel="Potvrdi"
@@ -152,7 +157,9 @@ export function CookMealSheet({
           <View key={item.ingredientId} style={[styles.row, !hasStock && styles.muted]}>
             {badge(item)}
             <View style={styles.text}>
-              <Text style={styles.name}>{name}</Text>
+              <Text style={styles.name} numberOfLines={2}>
+                {sentenceCase(name)}
+              </Text>
               <Text style={styles.meta}>
                 {hasStock
                   ? `u kuhinji ${formatAmount(item.available, item.unit)}`
@@ -172,24 +179,24 @@ export function CookMealSheet({
           </View>
         );
       })}
-      {presence.length > 0 ? <Text style={styles.groupLabel}>Bez količine: još imaš?</Text> : null}
+      {presence.length > 0 ? <SectionTitle style={styles.group}>Bez količine: još imaš?</SectionTitle> : null}
       {presence.map((item) => {
         const name = displayIngredientName(item.ingredientName);
         return (
           <View key={item.ingredientId} style={styles.row}>
             {badge(item)}
             <View style={styles.text}>
-              <Text style={styles.name}>{name}</Text>
+              <Text style={styles.name} numberOfLines={2}>
+                {sentenceCase(name)}
+              </Text>
               <Text style={styles.meta}>{stillHave.get(item.ingredientId) ? 'još imam' : 'potrošeno'}</Text>
             </View>
-            <Switch
+            <Toggle
               value={stillHave.get(item.ingredientId) ?? true}
               onValueChange={(value) =>
                 setStillHave((current) => new Map(current).set(item.ingredientId, value))
               }
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor={colors.switchThumb}
-              accessibilityLabel={`${name}: još imam`}
+              label={`${name}: još imam`}
             />
           </View>
         );
@@ -203,7 +210,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.sm,
   },
   muted: {
     opacity: 0.55,
@@ -213,18 +219,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   name: {
-    ...typography.body,
-    fontWeight: '600',
+    ...typography.bodyStrong,
     color: colors.text,
   },
   meta: {
     ...typography.caption,
     color: colors.textMuted,
   },
-  groupLabel: {
-    ...typography.overline,
-    color: colors.success,
-    marginTop: spacing.md,
+  group: {
+    marginTop: spacing.sm,
+    paddingBottom: 0,
   },
   empty: {
     ...typography.body,
@@ -233,6 +237,5 @@ const styles = StyleSheet.create({
   error: {
     ...typography.bodySmall,
     color: colors.danger,
-    marginBottom: spacing.sm,
   },
 });

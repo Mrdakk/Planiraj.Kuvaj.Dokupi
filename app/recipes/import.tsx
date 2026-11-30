@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, typography, spacing, layout } from '@/constants/theme';
-import { ChipRow } from '@/components/ui/ChipRow';
+import { colors, radii, typography, spacing } from '@/constants/theme';
+import { categoryTint, recipeTint } from '@/constants/tints';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
-import { EmojiBadge } from '@/components/ui/EmojiBadge';
+import { HeroHeader, type HeroFact } from '@/components/ui/HeroHeader';
 import { Input } from '@/components/ui/Input';
+import { ListGroup } from '@/components/ui/ListGroup';
+import { ListRow } from '@/components/ui/ListRow';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { StepList } from '@/components/ui/StepList';
 import { StatusPill } from '@/components/ui/StockPill';
 import { sameIngredientKey } from '@/constants/ingredientEmojis';
 import { IngredientEditActions } from '@/features/ingredients/IngredientEditActions';
@@ -25,6 +29,20 @@ import { formatServings } from '@/lib/formatServings';
 import { displayIngredientName } from '@/lib/ingredientNames';
 import { getIngredientEmoji, getRecipeEmoji } from '@/constants/emojis';
 import type { Ingredient } from '@/types';
+
+const MODES = [
+  { value: 'Link', label: 'Link' },
+  { value: 'Tekst', label: 'Tekst' },
+] as const;
+
+function previewFacts(recipe: ImportedRecipe): HeroFact[] {
+  return [
+    ...(recipe.prepTimeMinutes ? [{ icon: 'time-outline' as const, label: `${recipe.prepTimeMinutes} min` }] : []),
+    { icon: 'people-outline', label: formatServings(recipe.baseServings) },
+    ...(recipe.mealTypes?.length ? [{ icon: 'calendar-outline' as const, label: recipe.mealTypes.join(', ') }] : []),
+    ...(recipe.dishType ? [{ icon: 'restaurant-outline' as const, label: recipe.dishType }] : []),
+  ];
+}
 
 export default function ImportRecipeScreen() {
   const router = useRouter();
@@ -135,72 +153,51 @@ export default function ImportRecipeScreen() {
       />
       {preview ? (
         <ScrollView contentContainerStyle={styles.preview} showsVerticalScrollIndicator={false}>
-          <View style={styles.headerRow}>
-            <EmojiBadge emoji={getRecipeEmoji(preview.name, preview.emoji)} size={56} />
-            <Text style={styles.title}>{preview.name}</Text>
-          </View>
-          {preview.dishType ? <Text style={styles.meta}>{preview.dishType}</Text> : null}
-          {preview.mealTypes?.length ? (
-            <Text style={styles.meta}>{preview.mealTypes.join(' · ')}</Text>
-          ) : null}
-          <Text style={styles.meta}>{formatServings(preview.baseServings)}</Text>
-          {preview.prepTimeMinutes ? (
-            <Text style={styles.meta}>Vreme pripreme: {preview.prepTimeMinutes} min</Text>
-          ) : null}
-          {preview.description ? <Text style={styles.body}>{preview.description}</Text> : null}
+          <HeroHeader
+            emoji={getRecipeEmoji(preview.name, preview.emoji)}
+            tint={recipeTint(preview.mealTypes)}
+            title={preview.name}
+            subtitle={preview.description ?? undefined}
+            facts={previewFacts(preview)}
+          />
 
-          <Text style={styles.sectionTitle}>Sastojci</Text>
-          {preview.ingredients.map((item, index) => {
-            const linked = ingredients?.find((row) => row.id === item.linkToIngredientId);
-            const name = displayIngredientName(item.rawName || linked?.name);
-            const exists = !!linked || !!ingredients?.some((row) => sameIngredientKey(row.name, item.rawName ?? ''));
-            const card = (
-              <Card tone="bone" style={styles.ingredientCard}>
-                <View style={styles.ingredientRow}>
-                  <EmojiBadge
-                    emoji={getIngredientEmoji(name, linked?.category, linked?.emoji, linked?.emojiSource)}
-                    size={36}
-                    name={name}
-                  />
-                  <View style={styles.ingredientBody}>
-                    <Text style={styles.ingredientName}>{name}</Text>
-                    <Text style={styles.ingredientQuantity}>
-                      {formatAmount(item.quantity, item.unit)}
-                    </Text>
-                    {item.notes ? <Text style={styles.note}>{item.notes}</Text> : null}
+          <View>
+            <SectionTitle detail="dodirni da izmeniš">Sastojci</SectionTitle>
+            <ListGroup>
+              {preview.ingredients.map((item, index) => {
+                const linked = ingredients?.find((row) => row.id === item.linkToIngredientId);
+                const name = displayIngredientName(item.rawName || linked?.name);
+                const known =
+                  linked ?? ingredients?.find((row) => sameIngredientKey(row.name, item.rawName ?? ''));
+                return (
+                  <View key={`${item.sourceName ?? item.rawName}-${index}`}>
+                    <ListRow
+                      emoji={getIngredientEmoji(name, linked?.category, linked?.emoji, linked?.emojiSource)}
+                      tint={categoryTint(known?.category)}
+                      title={name}
+                      subtitle={[formatAmount(item.quantity, item.unit), item.notes].filter(Boolean).join(' · ')}
+                      badge={<StatusPill label={known ? 'Postoji' : 'Novo'} tone={known ? 'ok' : 'neutral'} />}
+                      onPress={() => setSelectedIndex((current) => (current === index ? null : index))}
+                    />
+                    {selectedIndex === index ? (
+                      <View style={styles.ingredientActions}>
+                        <IngredientEditActions
+                          onRename={() => setRenameOpen(true)}
+                          onLink={() => setPickerOpen(true)}
+                        />
+                      </View>
+                    ) : null}
                   </View>
-                  <StatusPill label={exists ? 'Postoji' : 'Novo'} tone={exists ? 'ok' : 'neutral'} />
-                </View>
-                {selectedIndex === index ? (
-                  <IngredientEditActions
-                    onRename={() => setRenameOpen(true)}
-                    onLink={() => setPickerOpen(true)}
-                  />
-                ) : null}
-              </Card>
-            );
-            return (
-              <Pressable
-                key={`${item.sourceName ?? item.rawName}-${index}`}
-                onPress={() => setSelectedIndex((current) => (current === index ? null : index))}
-              >
-                {card}
-              </Pressable>
-            );
-          })}
+                );
+              })}
+            </ListGroup>
+          </View>
 
           {preview.steps.length > 0 ? (
-            <>
-              <Text style={styles.sectionTitle}>Koraci pripreme</Text>
-            <Card tone="bone">
-              {preview.steps.map((step, index) => (
-                <View key={index} style={styles.stepRow}>
-                  <Text style={styles.stepNumber}>{index + 1}.</Text>
-                  <Text style={styles.stepText}>{step}</Text>
-                </View>
-              ))}
-            </Card>
-            </>
+            <View>
+              <SectionTitle>Koraci pripreme</SectionTitle>
+              <StepList steps={preview.steps} />
+            </View>
           ) : null}
 
           <View style={styles.actions}>
@@ -211,7 +208,7 @@ export default function ImportRecipeScreen() {
                 setPreview(null);
                 setSelectedIndex(null);
               }}
-              variant="secondary"
+              variant="outline"
               disabled={saving}
             />
           </View>
@@ -222,15 +219,7 @@ export default function ImportRecipeScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <ChipRow
-            items={['Link', 'Tekst']}
-            selected={mode}
-            onSelect={(item) => {
-              if (item === 'Link' || item === 'Tekst') setMode(item);
-            }}
-            allowDeselect={false}
-            padded={false}
-          />
+          <SegmentedControl options={MODES} value={mode} onChange={setMode} />
           {mode === 'Link' ? (
             <>
               <Text style={styles.help}>
@@ -267,6 +256,7 @@ export default function ImportRecipeScreen() {
           )}
           <Button
             title="Učitaj recept"
+            icon="sparkles"
             onPress={handleRead}
             loading={loading}
             disabled={(mode === 'Link' ? !url.trim() : text.trim().length < 40) || loading}
@@ -278,7 +268,12 @@ export default function ImportRecipeScreen() {
         onClose={() => setPickerOpen(false)}
         ingredients={ingredients ?? []}
         excludeIds={selected?.linkToIngredientId ? [selected.linkToIngredientId] : []}
-        absorbName={selected?.rawName ?? selected?.sourceName ?? ''}
+        title="Poveži namirnice"
+        subtitle="Izaberi namirnicu koja ostaje. Ova iz recepta će nestati."
+        confirmLabel="Poveži"
+        confirmMessage={(keep) =>
+          `${displayIngredientName(selected?.rawName ?? selected?.sourceName)} nestaje. Recepti će koristiti ${keep}.`
+        }
         onConfirm={handleLink}
       />
       <IngredientRenameSheet
@@ -308,91 +303,30 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    paddingTop: spacing.sm,
+    gap: spacing.lg,
   },
   help: {
-    ...typography.body,
+    ...typography.bodySmall,
     color: colors.textSecondary,
+    padding: spacing.md,
+    borderRadius: radii.field,
+    backgroundColor: colors.surfaceAlt,
   },
   textPaste: {
-    minHeight: 160,
+    minHeight: 200,
   },
   preview: {
     padding: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
+    gap: spacing.xl,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  title: {
-    ...typography.h1,
-    color: colors.text,
-    flex: 1,
-  },
-  editText: {
-    ...typography.body,
-    color: colors.primary,
-  },
-  meta: {
-    ...typography.body,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
-  body: {
-    ...typography.body,
-    color: colors.text,
-    marginTop: spacing.md,
-  },
-  sectionTitle: {
-    ...typography.h2,
-    color: colors.text,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  ingredientCard: {
-    marginBottom: spacing.md,
-  },
-  ingredientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  ingredientBody: {
-    flex: 1,
-  },
-  ingredientName: {
-    ...typography.h3,
-    color: colors.textOnLight,
-  },
-  ingredientQuantity: {
-    ...typography.body,
-    color: colors.textOnLightMuted,
-    marginTop: spacing.xs,
-  },
-  note: {
-    ...typography.bodySmall,
-    color: colors.textOnLightMuted,
-    marginTop: spacing.xs,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    marginBottom: spacing.md,
-  },
-  stepNumber: {
-    ...typography.body,
-    color: colors.primary,
-    width: layout.stepIndexWidth,
-  },
-  stepText: {
-    ...typography.body,
-    color: colors.textOnLight,
-    flex: 1,
+  ingredientActions: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
   },
   actions: {
-    marginTop: spacing.xl,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
 });

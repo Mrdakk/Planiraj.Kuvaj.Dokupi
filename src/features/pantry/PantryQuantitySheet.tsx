@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppSheet, SheetFooter } from '@/components/ui/AppSheet';
-import { amountStep, Stepper } from '@/components/ui/Stepper';
-import { colors, hit, radii, spacing, typography } from '@/constants/theme';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { ChipWrap } from '@/components/ui/ChipRow';
+import { amountStep, StepperRow } from '@/components/ui/Stepper';
 import { useUpdatePantryItem } from '@/hooks/usePantryItems';
 import { formatAmount } from '@/lib/formatQuantity';
+import { sentenceCase } from '@/lib/sentenceCase';
 import type { PantryItem } from '@/types';
 
 function round(value: number): number {
@@ -48,87 +50,32 @@ export function PantryQuantitySheet({
     <AppSheet
       visible
       onClose={onClose}
-      title={name}
+      title={sentenceCase(name)}
       subtitle={`Sad imaš ${formatAmount(item.quantity, item.unit)}`}
       icon="basket-outline"
       footer={<SheetFooter confirmLabel="Sačuvaj" onConfirm={save} onCancel={onClose} loading={update.isPending} />}
     >
-      <View style={styles.row}>
-        <Text style={styles.label}>Količina</Text>
-        <Stepper
-          label="Količina"
-          value={formatAmount(quantity, item.unit)}
-          onMinus={() => setQuantity((value) => round(value - step))}
-          onPlus={() => setQuantity((value) => round(value + step))}
-          minusDisabled={quantity <= 0}
-        />
-      </View>
-      <View style={styles.chips}>
+      <StepperRow
+        label="Količina"
+        value={formatAmount(quantity, item.unit)}
+        onMinus={() => setQuantity((value) => round(value - step))}
+        onPlus={() => setQuantity((value) => round(value + step))}
+        minusDisabled={quantity <= 0}
+      />
+      <ChipWrap>
         {quick.map((option) => (
-          <Pressable
-            key={option.label}
-            onPress={() => setQuantity(option.value)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
-          >
-            <Text style={styles.chipText}>{option.label}</Text>
-          </Pressable>
+          <Chip key={option.label} label={option.label} onPress={() => setQuantity(option.value)} />
         ))}
-      </View>
-      <Pressable
+      </ChipWrap>
+      <Button
+        title="Rok, napomena i ostalo"
+        icon="options-outline"
+        variant="ghost"
         onPress={() => {
           onClose();
           router.push(`/pantry/${item.id}`);
         }}
-        accessibilityRole="button"
-        style={styles.link}
-      >
-        <Text style={styles.linkText}>Rok, napomena i ostalo ›</Text>
-      </Pressable>
+      />
     </AppSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  label: {
-    ...typography.h3,
-    color: colors.text,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-  },
-  chip: {
-    minHeight: hit.min - spacing.sm,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipText: {
-    ...typography.bodySmall,
-    color: colors.text,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  link: {
-    minHeight: hit.min,
-    justifyContent: 'center',
-    marginTop: spacing.md,
-  },
-  linkText: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.primary,
-  },
-});

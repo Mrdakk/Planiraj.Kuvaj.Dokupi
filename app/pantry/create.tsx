@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Picker } from '@react-native-picker/picker';
 import { useQueryClient } from '@tanstack/react-query';
-import { colors, typography, spacing, borderRadius } from '@/constants/theme';
+import { categoryEmojis } from '@/constants/categoryEmojis';
+import { colors, spacing } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { Button } from '@/components/ui/Button';
 import { DateField } from '@/components/ui/DateField';
+import { Field, FieldRow } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
+import { SelectField } from '@/components/ui/SelectField';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { addPantryItem, DuplicateKitchenItemError } from '@/features/pantry/service';
@@ -22,6 +25,13 @@ import {
   type IngredientCategory,
 } from '@/constants/categories';
 import { invalidateAfterPantryChange } from '@/hooks/invalidate';
+
+const CATEGORY_OPTIONS = ingredientCategories.map((item) => ({
+  value: item,
+  label: item,
+  emoji: categoryEmojis[item],
+  tint: categoryTint(item),
+}));
 
 function categoryFromParam(value: string | string[] | undefined): IngredientCategory {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -95,33 +105,20 @@ export default function CreatePantryItemScreen() {
           placeholder="npr. pileći file"
         />
 
-        <Text style={styles.label}>Kategorija</Text>
-        <View style={styles.pickerContainer}>
-          <Picker
-            dropdownIconColor={colors.text}
-            style={{ color: colors.text }}
-            selectedValue={category}
-            onValueChange={(value) => setCategory(value as IngredientCategory)}
-          >
-            {ingredientCategories.map((item) => (
-              <Picker.Item color={colors.text} key={item} label={item} value={item} />
-            ))}
-          </Picker>
-        </View>
+        <SelectField label="Kategorija" value={category} onChange={setCategory} options={CATEGORY_OPTIONS} />
 
-        <View>
-          <Text style={styles.label}>Pratim</Text>
+        <Field label="Pratim">
           <SegmentedControl
             options={TRACK_OPTIONS}
             value={trackPresence ? 'presence' : 'amount'}
             onChange={(value) => setTrackPresence(value === 'presence')}
           />
-        </View>
+        </Field>
 
         {trackPresence ? (
           <ToggleRow label="Imam" value={inStock} onValueChange={setInStock} />
         ) : (
-          <View style={styles.row}>
+          <FieldRow>
             <View style={styles.half}>
               <Input
                 label="Količina"
@@ -135,7 +132,7 @@ export default function CreatePantryItemScreen() {
             <View style={styles.half}>
               <UnitPicker value={unit} onChange={setUnit} />
             </View>
-          </View>
+          </FieldRow>
         )}
 
         <DateField
@@ -150,7 +147,7 @@ export default function CreatePantryItemScreen() {
           label="Napomena"
           value={notes}
           onChangeText={setNotes}
-          placeholder="npr. Otvoreno - u frižideru"
+          placeholder="npr. otvoreno, u frižideru"
           multiline
         />
 
@@ -182,25 +179,11 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   half: {
     flex: 1,
-  },
-  label: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  pickerContainer: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
 });

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, hit, radii, spacing, typography } from '@/constants/theme';
+import { colors, hit, iconSize, radii, spacing, typography } from '@/constants/theme';
 
 /** − value + control for servings and amounts. */
 export function Stepper({
@@ -21,27 +21,56 @@ export function Stepper({
 }) {
   return (
     <View style={styles.wrap} accessibilityLabel={label ? `${label}: ${value}` : value}>
-      <Pressable
+      <StepButton
+        icon="remove"
+        label={label ? `Smanji ${label.toLowerCase()}` : 'Smanji'}
         onPress={onMinus}
         disabled={minusDisabled}
-        accessibilityRole="button"
-        accessibilityLabel={label ? `Smanji ${label.toLowerCase()}` : 'Smanji'}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed, minusDisabled && styles.disabled]}
-      >
-        <Ionicons name="remove" size={20} color={colors.text} />
-      </Pressable>
+      />
       <Text style={styles.value} numberOfLines={1}>
         {value}
       </Text>
-      <Pressable
+      <StepButton
+        icon="add"
+        label={label ? `Povećaj ${label.toLowerCase()}` : 'Povećaj'}
         onPress={onPlus}
         disabled={plusDisabled}
-        accessibilityRole="button"
-        accessibilityLabel={label ? `Povećaj ${label.toLowerCase()}` : 'Povećaj'}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed, plusDisabled && styles.disabled]}
-      >
-        <Ionicons name="add" size={20} color={colors.text} />
-      </Pressable>
+      />
+    </View>
+  );
+}
+
+function StepButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+}: {
+  icon: 'add' | 'remove';
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={spacing.xs}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}
+    >
+      <Ionicons name={icon} size={iconSize.sm} color={colors.primaryStrong} />
+    </Pressable>
+  );
+}
+
+/** A stepper with its name in front: "Porcije  − 4 +". */
+export function StepperRow({ label, ...stepper }: React.ComponentProps<typeof Stepper> & { label: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Stepper label={label} {...stepper} />
     </View>
   );
 }
@@ -57,28 +86,42 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radii.field,
+    padding: spacing.xs,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   button: {
-    width: hit.min,
-    height: hit.min - spacing.xs,
+    width: hit.min - spacing.sm,
+    height: hit.min - spacing.sm,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
   },
   pressed: {
-    opacity: 0.6,
+    backgroundColor: colors.primarySoftPressed,
   },
   disabled: {
-    opacity: 0.3,
+    opacity: 0.4,
   },
   value: {
-    ...typography.bodySmall,
-    fontWeight: '600',
+    ...typography.bodySmallStrong,
     color: colors.text,
-    minWidth: 56,
+    minWidth: 60,
+    paddingHorizontal: spacing.xs,
     textAlign: 'center',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  rowLabel: {
+    ...typography.h3,
+    color: colors.text,
+    flex: 1,
   },
 });

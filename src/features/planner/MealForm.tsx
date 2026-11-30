@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { DateField } from '@/components/ui/DateField';
+import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { RecipePickerField } from '@/components/ui/RecipePickerField';
 import { mealTypes, type MealType } from '@/constants/categories';
@@ -103,14 +104,15 @@ export function MealForm({
           minimumDate={minimumDate}
         />
 
-        <Text style={styles.label}>Tip obroka</Text>
-        <ChipRow
-          items={mealTypes}
-          selected={mealType}
-          onSelect={(value) => value && setMealType(value as MealType)}
-          allowDeselect={false}
-          padded={false}
-        />
+        <Field label="Tip obroka">
+          <ChipRow
+            items={mealTypes}
+            selected={mealType}
+            onSelect={(value) => value && setMealType(value as MealType)}
+            allowDeselect={false}
+            padded={false}
+          />
+        </Field>
 
         <Input
           label="Broj porcija"
@@ -119,13 +121,12 @@ export function MealForm({
           keyboardType="decimal-pad"
           editable={!lockRecipeAndServings}
           error={servingsError}
-          style={lockRecipeAndServings ? styles.locked : undefined}
+          hint={
+            lockRecipeAndServings
+              ? 'Obrok je skuvan. Da promeniš recept ili porcije, prvo poništi kuvanje.'
+              : undefined
+          }
         />
-        {lockRecipeAndServings ? (
-          <Text style={styles.hint}>
-            Obrok je skuvan. Da promeniš recept ili porcije, prvo poništi kuvanje.
-          </Text>
-        ) : null}
 
         <Input label="Napomena" value={notes} onChangeText={setNotes} multiline />
 
@@ -152,23 +153,12 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.lg,
   },
   recipeName: {
-    ...typography.h3,
+    ...typography.h2,
     color: colors.text,
-  },
-  label: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    marginBottom: -spacing.xs,
-  },
-  hint: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginTop: -spacing.md,
-  },
-  locked: {
-    opacity: 0.6,
   },
 });

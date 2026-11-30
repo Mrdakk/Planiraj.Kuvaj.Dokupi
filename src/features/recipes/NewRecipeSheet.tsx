@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppSheet } from '@/components/ui/AppSheet';
-import { colors, hit, radii, spacing, typography } from '@/constants/theme';
+import { ListGroup } from '@/components/ui/ListGroup';
+import { colors, iconSize, layout, radii, spacing, typography } from '@/constants/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -21,9 +22,9 @@ export function NewRecipeSheet({ visible, onClose }: { visible: boolean; onClose
       onClose={onClose}
       title="Novi recept"
       subtitle="Najbrže je nalepiti link. Pre čuvanja vidiš pregled."
-      icon="add-circle-outline"
+      icon="book-outline"
     >
-      <View style={styles.options}>
+      <ListGroup>
         {OPTIONS.map((option) => (
           <Pressable
             key={option.title}
@@ -35,42 +36,35 @@ export function NewRecipeSheet({ visible, onClose }: { visible: boolean; onClose
             style={({ pressed }) => [styles.option, pressed && styles.pressed]}
           >
             <View style={styles.icon}>
-              <Ionicons name={option.icon} size={22} color={colors.primary} />
+              <Ionicons name={option.icon} size={iconSize.md} color={colors.primary} />
             </View>
             <View style={styles.text}>
               <Text style={styles.title}>{option.title}</Text>
               <Text style={styles.subtitle}>{option.subtitle}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textMuted} />
           </Pressable>
         ))}
-      </View>
+      </ListGroup>
     </AppSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  options: {
-    gap: spacing.sm,
-  },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: hit.min + spacing.xl,
+    minHeight: layout.rowHeight + spacing.sm,
     padding: spacing.md,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   pressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfacePressed,
   },
   icon: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.button,
+    width: layout.listEmoji,
+    height: layout.listEmoji,
+    borderRadius: radii.field,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -79,12 +73,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    ...typography.body,
-    fontWeight: '600',
+    ...typography.bodyStrong,
     color: colors.text,
   },
   subtitle: {
-    ...typography.bodySmall,
+    ...typography.caption,
     color: colors.textMuted,
   },
 });

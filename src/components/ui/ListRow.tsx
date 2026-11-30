@@ -1,14 +1,20 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, hit, layout, spacing, typography } from '@/constants/theme';
+import { colors, hit, iconSize, layout, radii, spacing, typography } from '@/constants/theme';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { NewBadge } from '@/components/ui/NewBadge';
+import { sentenceCase } from '@/lib/sentenceCase';
 import type { ReactNode } from 'react';
 
 interface ListRowProps {
   emoji: string;
+  /** Background of the emoji tile. */
+  tint?: string;
   title: string;
   subtitle?: string;
+  /** "warning" for what needs attention soon, e.g. an expiry date. */
+  subtitleTone?: 'muted' | 'warning';
   trailing?: string;
   trailingColor?: string;
   trailingNode?: ReactNode;
@@ -16,8 +22,6 @@ interface ListRowProps {
   badge?: ReactNode;
   /** Makes the trailing amount its own tap target (e.g. open a quantity sheet). */
   onTrailingPress?: () => void;
-  dayLabel?: string;
-  dateLabel?: string | number;
   checked?: boolean;
   /**
    * Shows a checkbox. With a checkbox the whole row toggles it, so a shopper can't miss;
@@ -28,7 +32,9 @@ interface ListRowProps {
   onLongPress?: () => void;
   onToggleCheck?: () => void;
   showNew?: boolean;
-  highlighted?: boolean;
+  favorite?: boolean;
+  /** The current choice in a picker. */
+  selected?: boolean;
   /** Greyed out: the item is out of stock. Red is reserved for real problems. */
   muted?: boolean;
   plain?: boolean;
@@ -41,28 +47,30 @@ interface ListRowProps {
  */
 export function ListRow({
   emoji,
+  tint,
   title,
   subtitle,
+  subtitleTone = 'muted',
   trailing,
   trailingColor = colors.textSecondary,
   trailingNode,
   badge,
   onTrailingPress,
-  dayLabel,
-  dateLabel,
   checked,
   showCheck,
   onPress,
   onLongPress,
   onToggleCheck,
   showNew = false,
-  highlighted = false,
+  favorite = false,
+  selected = false,
   muted = false,
   plain = false,
   accessibilityHint,
 }: ListRowProps) {
   const rowPress = showCheck ? onToggleCheck : onPress;
   const rowLongPress = showCheck ? (onLongPress ?? onPress) : onLongPress;
+  const pressable = !!rowPress || !!rowLongPress;
 
   // Controls at the end sit beside the row's own touch area, never inside it, so screen
   // readers reach both.
@@ -74,72 +82,58 @@ export function ListRow({
       hitSlop={hit.slop}
       accessibilityRole="button"
       accessibilityLabel={`Promeni količinu: ${title}, ${trailing}`}
-      style={({ pressed }) => [styles.trailingButton, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.amount, pressed && styles.amountPressed]}
     >
-      <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
+      <Text style={[styles.amountText, { color: trailingColor }]}>{trailing}</Text>
     </Pressable>
   ) : null;
 
   return (
-    <View style={[styles.row, plain ? styles.plain : null, highlighted ? styles.highlighted : null]}>
-    <Pressable
-      onPress={rowPress}
-      onLongPress={rowLongPress}
-      disabled={!rowPress && !rowLongPress}
-      accessibilityRole={showCheck ? 'checkbox' : rowPress ? 'button' : undefined}
-      accessibilityState={showCheck ? { checked: !!checked } : undefined}
-      accessibilityLabel={showCheck ? title : undefined}
-      accessibilityHint={accessibilityHint}
-      style={({ pressed }) => [
-        styles.main,
-        pressed && (rowPress || rowLongPress) ? styles.pressed : null,
-      ]}
-    >
-      {dayLabel != null ? (
-        <View style={styles.dayCol}>
-          <Text style={styles.dayText}>{dayLabel}</Text>
-          {dateLabel != null ? <Text style={styles.dateText}>{dateLabel}</Text> : null}
-        </View>
-      ) : null}
+    <View style={[styles.row, plain && styles.plain, selected && styles.selected]}>
+      <Pressable
+        onPress={rowPress}
+        onLongPress={rowLongPress}
+        disabled={!pressable}
+        accessibilityRole={showCheck ? 'checkbox' : rowPress ? 'button' : undefined}
+        accessibilityState={showCheck ? { checked: !!checked } : selected ? { selected } : undefined}
+        accessibilityLabel={showCheck ? title : undefined}
+        accessibilityHint={accessibilityHint}
+        style={({ pressed }) => [styles.main, pressed && pressable ? styles.pressed : null]}
+      >
+        {showCheck ? <CheckMark checked={!!checked} /> : null}
 
-      {showCheck ? (
-        <View style={styles.check}>
-          <Ionicons
-            name={checked ? 'checkbox' : 'square-outline'}
-            size={26}
-            color={checked ? colors.primary : colors.textMuted}
-          />
+        <View style={muted || checked ? styles.faded : null}>
+          <EmojiBadge emoji={emoji} name={title} tint={tint} />
         </View>
-      ) : null}
 
-      <View style={muted ? styles.mutedBadge : null}>
-        <EmojiBadge emoji={emoji} size={layout.listEmoji} name={title} />
-      </View>
-
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <Text
-            style={[styles.title, muted && styles.mutedTitle, checked && styles.checked]}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-          {showNew ? <NewBadge /> : null}
+        <View style={styles.body}>
+          <View style={styles.titleRow}>
+            <Text
+              style={[styles.title, muted && styles.mutedTitle, checked && styles.checked]}
+              numberOfLines={1}
+            >
+              {sentenceCase(title)}
+            </Text>
+            {favorite ? (
+              <Ionicons name="heart" size={14} color={colors.primary} accessibilityLabel="Omiljeni" />
+            ) : null}
+            {showNew ? <NewBadge /> : null}
+          </View>
+          {subtitle ? (
+            <Text style={[styles.subtitle, subtitleTone === 'warning' && styles.warning]} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
-        {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
+
+        {badge}
+
+        {!control && trailing ? (
+          <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
         ) : null}
-      </View>
-
-      {badge}
-
-      {!control && trailing ? (
-        <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
-      ) : null}
-    </Pressable>
-    {control ? <View style={styles.control}>{control}</View> : null}
+        {selected ? <Ionicons name="checkmark" size={iconSize.md} color={colors.primary} /> : null}
+      </Pressable>
+      {control ? <View style={styles.control}>{control}</View> : null}
     </View>
   );
 }
@@ -150,6 +144,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
   },
+  plain: {
+    backgroundColor: 'transparent',
+  },
+  selected: {
+    backgroundColor: colors.primarySoft,
+  },
   control: {
     paddingRight: spacing.md,
   },
@@ -158,41 +158,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 60,
-    paddingVertical: spacing.md,
+    minHeight: layout.rowHeight,
+    paddingVertical: spacing.sm + spacing.xxs,
     paddingHorizontal: spacing.md,
     gap: spacing.md,
   },
   pressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfacePressed,
   },
-  highlighted: {
-    backgroundColor: colors.primarySoft,
-  },
-  plain: {
-    backgroundColor: 'transparent',
-  },
-  mutedBadge: {
+  faded: {
     opacity: 0.5,
-  },
-  dayCol: {
-    width: layout.dayColumnWidth,
-    alignItems: 'flex-start',
-  },
-  dayText: {
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  dateText: {
-    ...typography.caption,
-    color: colors.text,
-    fontWeight: '700',
-    marginTop: spacing.xxs,
-  },
-  check: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   body: {
     flex: 1,
@@ -201,38 +176,42 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + spacing.xxs,
   },
   title: {
-    ...typography.body,
+    ...typography.bodyStrong,
     color: colors.text,
-    fontWeight: '600',
-    flex: 1,
+    flexShrink: 1,
     minWidth: 0,
   },
   mutedTitle: {
     color: colors.textMuted,
-    fontWeight: '500',
   },
   checked: {
     textDecorationLine: 'line-through',
     color: colors.textMuted,
-    fontWeight: '400',
   },
   subtitle: {
     ...typography.caption,
     color: colors.textMuted,
-    marginTop: spacing.xxs,
   },
-  trailingButton: {
+  warning: {
+    color: colors.warningStrong,
+  },
+  amount: {
     minHeight: hit.min - spacing.sm,
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    borderRadius: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
     backgroundColor: colors.surfaceAlt,
   },
+  amountPressed: {
+    backgroundColor: colors.track,
+  },
+  amountText: {
+    ...typography.bodySmallStrong,
+  },
   trailing: {
-    ...typography.bodySmall,
-    fontWeight: '600',
+    ...typography.bodySmallStrong,
   },
 });

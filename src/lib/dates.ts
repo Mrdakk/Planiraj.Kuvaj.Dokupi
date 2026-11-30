@@ -53,6 +53,44 @@ export function dateKey(value: string | null | undefined): string {
 const SHORT_DAYS = ['ned', 'pon', 'uto', 'sre', 'čet', 'pet', 'sub'];
 const SHORT_MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
 
+const MONTHS = [
+  'Januar',
+  'Februar',
+  'Mart',
+  'April',
+  'Maj',
+  'Jun',
+  'Jul',
+  'Avgust',
+  'Septembar',
+  'Oktobar',
+  'Novembar',
+  'Decembar',
+];
+
+/** "Decembar 2026" for a 0-based month. */
+export function formatMonth(year: number, month: number): string {
+  return `${MONTHS[month]} ${year}`;
+}
+
+/** Days of a 0-based month in rows of seven, Monday first; `null` pads the edges. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const lead = (new Date(year, month, 1, 12).getDay() + 6) % 7;
+  const count = new Date(year, month + 1, 0, 12).getDate();
+  const cells: (string | null)[] = [
+    ...Array.from({ length: lead }, () => null),
+    ...Array.from({ length: count }, (_, index) => toISODate(new Date(year, month, index + 1, 12))),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, row) => cells.slice(row * 7, row * 7 + 7));
+}
+
+/** "sre 2. dec 2026": a picked date, with the year because it can be far away. */
+export function formatPickedDay(iso: string | null | undefined): string {
+  const date = parseISODate(iso ? dateKey(iso) : null);
+  return date ? `${formatShortDay(iso)} ${date.getFullYear()}` : '';
+}
+
 /** "sre 2. dec": how people say a day in the near future. */
 export function formatShortDay(iso: string | null | undefined): string {
   const date = parseISODate(iso ? dateKey(iso) : null);

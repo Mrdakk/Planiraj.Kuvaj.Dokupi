@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,21 +9,29 @@ import {
   View,
   Pressable,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import { Button } from '@/components/ui/Button';
 import { ChipToggleRow } from '@/components/ui/ChipRow';
+import { EmojiBadge } from '@/components/ui/EmojiBadge';
+import { Field, FieldRow } from '@/components/ui/Field';
+import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
+import { SelectField } from '@/components/ui/SelectField';
 import { ToggleRow } from '@/components/ui/ToggleRow';
+import { UnitPicker } from '@/components/ui/UnitPicker';
 import { Card } from '@/components/ui/Card';
-import { allUnits, type Unit } from '@/constants/units';
+import { dishEmojis } from '@/constants/categoryEmojis';
+import { getIngredientEmoji } from '@/constants/emojis';
+import { sameIngredientKey } from '@/constants/ingredientEmojis';
 import { dishTypes, mealTypes, type DishType, type MealType } from '@/constants/categories';
-import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+import { colors, hit, iconSize, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { IngredientEditActions } from '@/features/ingredients/IngredientEditActions';
 import { IngredientPickerSheet } from '@/features/ingredients/IngredientPickerSheet';
 import { IngredientRenameSheet } from '@/features/ingredients/IngredientRenameSheet';
 import { useIngredients } from '@/hooks/useIngredients';
 import { formatEditableQuantity } from '@/lib/formatQuantity';
 import { canonicalIngredientName, displayIngredientName } from '@/lib/ingredientNames';
+import { sentenceCase } from '@/lib/sentenceCase';
 import {
   recipeFormToInput,
   type RecipeFormData,
@@ -33,6 +42,11 @@ import type { CreateRecipeInput } from './service';
 import type { Ingredient, RecipeWithIngredients } from '@/types';
 
 export type { RecipeFormData, RecipeFormIngredient };
+
+const DISH_OPTIONS: { value: DishType | ''; label: string; emoji?: string }[] = [
+  { value: '', label: 'Nije izabrano', emoji: '🍽️' },
+  ...dishTypes.map((type) => ({ value: type, label: type, emoji: dishEmojis[type] })),
+];
 
 interface RecipeFormProps {
   defaultValues?: RecipeWithIngredients;
@@ -206,7 +220,7 @@ export function RecipeForm({
         multiline
       />
 
-      <View style={styles.row}>
+      <FieldRow>
         <View style={styles.half}>
           <Input
             label="Broj porcija"
@@ -227,27 +241,18 @@ export function RecipeForm({
             error={errors.prepTimeMinutes}
           />
         </View>
-      </View>
+      </FieldRow>
 
-      <Text style={styles.label}>Za koji obrok</Text>
-      <View style={styles.chips}>
+      <Field label="Za koji obrok">
         <ChipToggleRow items={mealTypes} selected={form.mealTypes} onToggle={toggleMealType} />
-      </View>
+      </Field>
 
-      <Text style={styles.label}>Tip jela</Text>
-      <View style={styles.pickerContainer}>
-        <Picker
-          dropdownIconColor={colors.text}
-          style={{ color: colors.text }}
-          selectedValue={form.dishType}
-          onValueChange={(value) => updateField('dishType', value as DishType | '')}
-        >
-          <Picker.Item color={colors.text} label="Nije izabrano" value="" />
-          {dishTypes.map((type) => (
-            <Picker.Item color={colors.text} key={type} label={type} value={type} />
-          ))}
-        </Picker>
-      </View>
+      <SelectField
+        label="Tip jela"
+        value={form.dishType}
+        onChange={(value) => updateField('dishType', value)}
+        options={DISH_OPTIONS}
+      />
 
       <Input
         label="Koraci pripreme"
@@ -266,31 +271,61 @@ export function RecipeForm({
         multiline
       />
 
-      <Text style={styles.sectionTitle}>Sastojci</Text>
-      <Text style={styles.hint}>Dodirni namirnicu za Preimenuj ili Poveži.</Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Sastojci</Text>
+        <Text style={styles.hint}>Dodirni naziv za Preimenuj ili Poveži.</Text>
+      </View>
       {errors.ingredients ? <Text style={styles.errorText}>{errors.ingredients}</Text> : null}
 
       {form.ingredients.map((ingredient, index) => {
         const name = displayIngredientName(ingredient.rawName);
         const label = ingredient.rawName.trim() ? name : 'Dodaj naziv';
         const showActions = selectedIndex === index;
+        const known = catalog?.find((row) => sameIngredientKey(row.name, ingredient.rawName));
         return (
-          <Card key={ingredient.id ?? index} style={styles.ingredientCard}>
-            <Text style={styles.label}>Namirnica</Text>
-            <Pressable
-              onPress={() => {
-                const empty = !ingredient.rawName.trim();
-                if (selectedIndex === index && !empty) {
-                  setSelectedIndex(null);
-                  return;
-                }
-                setSelectedIndex(index);
-                if (empty) setRenameOpen(true);
-              }}
-              style={styles.nameHit}
-            >
-              <Text style={styles.ingredientName}>{label}</Text>
-            </Pressable>
+          <Card key={ingredient.id ?? index}>
+            <View style={styles.ingredientHead}>
+              <Pressable
+                onPress={() => {
+                  const empty = !ingredient.rawName.trim();
+                  if (selectedIndex === index && !empty) {
+                    setSelectedIndex(null);
+                    return;
+                  }
+                  setSelectedIndex(index);
+                  if (empty) setRenameOpen(true);
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.nameHit, pressed && styles.pressed]}
+              >
+                <EmojiBadge
+                  emoji={
+                    ingredient.rawName.trim()
+                      ? getIngredientEmoji(name, known?.category, known?.emoji, known?.emojiSource)
+                      : '🥣'
+                  }
+                  name={name}
+                  tint={categoryTint(known?.category)}
+                />
+                <Text
+                  style={[styles.ingredientName, !ingredient.rawName.trim() && styles.ingredientEmpty]}
+                  numberOfLines={2}
+                >
+                  {sentenceCase(label)}
+                </Text>
+                <Ionicons
+                  name={showActions ? 'chevron-up' : 'chevron-down'}
+                  size={iconSize.sm}
+                  color={colors.textMuted}
+                />
+              </Pressable>
+              <IconButton
+                icon="trash-outline"
+                label={`Ukloni sastojak ${label}`}
+                color={colors.danger}
+                onPress={() => removeIngredient(index)}
+              />
+            </View>
             {showActions ? (
               <IngredientEditActions
                 onRename={() => setRenameOpen(true)}
@@ -298,7 +333,7 @@ export function RecipeForm({
               />
             ) : null}
 
-            <View style={styles.row}>
+            <FieldRow>
               <View style={styles.half}>
                 <Input
                   label="Količina"
@@ -310,21 +345,9 @@ export function RecipeForm({
                 />
               </View>
               <View style={styles.half}>
-                <Text style={styles.label}>Jedinica</Text>
-                <View style={styles.pickerContainer}>
-                  <Picker
-                    dropdownIconColor={colors.text}
-                    style={{ color: colors.text }}
-                    selectedValue={ingredient.unit}
-                    onValueChange={(value) => updateIngredient(index, 'unit', value as Unit)}
-                  >
-                    {allUnits.map((unit) => (
-                      <Picker.Item color={colors.text} key={unit} label={unit} value={unit} />
-                    ))}
-                  </Picker>
-                </View>
+                <UnitPicker value={ingredient.unit} onChange={(unit) => patchIngredient(index, { unit })} />
               </View>
-            </View>
+            </FieldRow>
 
             <Input
               label="Napomena"
@@ -340,15 +363,13 @@ export function RecipeForm({
               onValueChange={(optional) => patchIngredient(index, { optional })}
             />
 
-            <Pressable onPress={() => removeIngredient(index)} style={styles.removeButton}>
-              <Text style={styles.removeText}>Ukloni sastojak</Text>
-            </Pressable>
           </Card>
         );
       })}
 
       <Button
-        title="+ Dodaj sastojak"
+        title="Dodaj sastojak"
+        icon="add"
         variant="secondary"
         onPress={addIngredient}
       />
@@ -368,7 +389,12 @@ export function RecipeForm({
         selected?.linkToIngredientId,
         selected?.ingredientId,
       ].filter((id): id is string => Boolean(id))}
-      absorbName={selected?.rawName ?? selected?.sourceName ?? ''}
+      title="Poveži namirnice"
+      subtitle="Izaberi namirnicu koja ostaje. Ova iz recepta će nestati."
+      confirmLabel="Poveži"
+      confirmMessage={(keep) =>
+        `${displayIngredientName(selected?.rawName || selected?.sourceName)} nestaje. Recepti će koristiti ${keep}.`
+      }
       onConfirm={handleLink}
     />
     <IngredientRenameSheet
@@ -387,73 +413,54 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: spacing.lg,
-    paddingBottom: spacing.xxxl * 3,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxxl * 2,
+    gap: spacing.lg,
   },
   errorText: {
     ...typography.bodySmall,
     color: colors.danger,
-    marginBottom: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: spacing.md,
   },
   half: {
     flex: 1,
   },
-  chips: {
-    marginBottom: spacing.md,
+  section: {
+    marginTop: spacing.md,
   },
   sectionTitle: {
     ...typography.h2,
     color: colors.text,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
   },
   hint: {
     ...typography.bodySmall,
     color: colors.textSecondary,
-    marginBottom: spacing.md,
   },
-  ingredientCard: {
-    marginBottom: spacing.md,
+  ingredientHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginRight: -spacing.sm,
   },
   nameHit: {
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    minHeight: 48,
-    justifyContent: 'center',
-    marginBottom: spacing.md,
+    flex: 1,
+    minWidth: 0,
+    minHeight: hit.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   ingredientName: {
-    ...typography.body,
+    ...typography.bodyStrong,
     color: colors.text,
+    flexShrink: 1,
   },
-  label: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  pickerContainer: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  removeButton: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.xs,
-  },
-  removeText: {
-    ...typography.body,
-    color: colors.danger,
+  ingredientEmpty: {
+    color: colors.primary,
   },
   submitButton: {
-    marginTop: spacing.xl,
+    gap: spacing.sm,
   },
 });

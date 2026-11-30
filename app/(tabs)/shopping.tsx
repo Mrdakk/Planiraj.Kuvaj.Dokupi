@@ -4,10 +4,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BottomBar } from '@/components/ui/BottomBar';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { ChipWrap } from '@/components/ui/ChipRow';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { noWebOutline } from '@/components/ui/Input';
+import { ListGroup } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SkeletonList } from '@/components/ui/SkeletonList';
 import { SyncBadge } from '@/components/ui/SyncBadge';
 import { useToast } from '@/components/ui/Toast';
@@ -15,7 +22,8 @@ import { categoryToStoreSection, isIngredientCategory } from '@/constants/catego
 import { getIngredientEmoji } from '@/constants/emojis';
 import { sameIngredientKey } from '@/constants/ingredientEmojis';
 import { guessIngredientCategory } from '@/constants/ingredientKnowledge';
-import { colors, hit, layout, radii, spacing, typography } from '@/constants/theme';
+import { colors, iconSize, layout, radii, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { isPresenceInStock, tracksPresence } from '@/features/pantry/presence';
 import {
   buildShoppingNeeds,
@@ -39,6 +47,7 @@ import { formatShortDay } from '@/lib/dates';
 import { formatAmount } from '@/lib/formatQuantity';
 import { displayIngredientName } from '@/lib/ingredientNames';
 import { plural } from '@/lib/plural';
+import { sentenceCase } from '@/lib/sentenceCase';
 import type { Ingredient, ShoppingItem } from '@/types';
 
 /** Items this old are marked, so leftovers from an earlier shopping stand out. */
@@ -182,6 +191,7 @@ export default function ShoppingScreen() {
       <ListRow
         key={item.id}
         emoji={emojiFor(name, item.ingredientId, item.category)}
+        tint={categoryTint(item.category)}
         title={name}
         subtitle={subtitleFor(item) || undefined}
         trailing={formatAmount(item.quantity, item.unit)}
@@ -206,9 +216,7 @@ export default function ShoppingScreen() {
         onRightPress={total > inCart.length ? shareList : undefined}
       />
       {total > 0 ? (
-        <View style={styles.progress}>
-          <View style={[styles.progressFill, { width: `${(inCart.length / total) * 100}%` }]} />
-        </View>
+        <ProgressBar value={inCart.length / total} tone="success" style={styles.progress} />
       ) : null}
 
       {isLoading ? (
@@ -221,80 +229,85 @@ export default function ShoppingScreen() {
         >
           {needs.length > 0 ? (
             <View style={styles.needs}>
-              <Text style={styles.needsTitle}>
-                Za plan fali {plural(needs.length, ['stvar', 'stvari', 'stvari'])}
-              </Text>
-              <Text style={styles.needsHint}>Narednih 7 dana, umanjeno za kuhinju i listu. Dodir dodaje jednu.</Text>
-              {needs.map((need) => (
-                <ListRow
-                  key={need.key}
-                  plain
-                  emoji={emojiFor(need.name, need.ingredientId, need.category)}
-                  title={displayIngredientName(need.name)}
-                  subtitle={[need.presence ? 'Nema u kuhinji' : need.line.note, need.sources].filter(Boolean).join(' · ')}
-                  trailing={need.presence ? undefined : formatAmount(need.line.quantity, need.line.unit)}
-                  onPress={() => void addNeeds([need])}
-                  accessibilityHint="Dodaje na listu"
-                />
-              ))}
+              <View style={styles.needsHead}>
+                <View style={styles.needsIcon}>
+                  <Ionicons name="calendar" size={iconSize.sm} color={colors.onPrimary} />
+                </View>
+                <View style={styles.needsText}>
+                  <Text style={styles.needsTitle}>
+                    Za plan fali {plural(needs.length, ['stvar', 'stvari', 'stvari'])}
+                  </Text>
+                  <Text style={styles.needsHint}>Narednih 7 dana, umanjeno za kuhinju i listu. Dodir dodaje jednu.</Text>
+                </View>
+              </View>
+              <ListGroup style={styles.needsList}>
+                {needs.map((need) => (
+                  <ListRow
+                    key={need.key}
+                    emoji={emojiFor(need.name, need.ingredientId, need.category)}
+                    tint={categoryTint(need.category)}
+                    title={displayIngredientName(need.name)}
+                    subtitle={[need.presence ? 'Nema u kuhinji' : need.line.note, need.sources].filter(Boolean).join(' · ')}
+                    trailing={need.presence ? undefined : formatAmount(need.line.quantity, need.line.unit)}
+                    onPress={() => void addNeeds([need])}
+                    accessibilityHint="Dodaje na listu"
+                  />
+                ))}
+              </ListGroup>
               <Button
                 title={needs.length > 1 ? 'Dodaj sve na listu' : 'Dodaj na listu'}
                 onPress={() => void addNeeds(needs)}
                 loading={busy}
-                style={styles.needsButton}
               />
             </View>
           ) : null}
 
           <View style={styles.quickAdd}>
-            <Ionicons name="add" size={22} color={colors.primary} />
+            <Ionicons name="add-circle" size={iconSize.lg} color={colors.primary} />
             <TextInput
               value={quickText}
               onChangeText={setQuickText}
               placeholder="Dodaj, npr. 2 kg brašno"
               placeholderTextColor={colors.textMuted}
+              selectionColor={colors.primary}
               style={styles.quickInput}
               returnKeyType="done"
               onSubmitEditing={() => quick && void addManual(quick.name, quick.quantity, quick.unit)}
             />
           </View>
           {quick ? (
-            <View style={styles.quickPreview}>
+            <ListGroup style={styles.quickPreview}>
               <ListRow
                 emoji={emojiFor(quick.name, null)}
+                tint={categoryTint(guessIngredientCategory(quick.name))}
                 title={quick.name}
                 trailing={formatAmount(quick.quantity, quick.unit)}
-                plain
               />
-              <Button
-                title="Dodaj"
-                onPress={() => void addManual(quick.name, quick.quantity, quick.unit)}
-                loading={busy}
-                style={styles.quickButton}
-              />
-            </View>
+              <View style={styles.quickAction}>
+                <Button
+                  title="Dodaj"
+                  onPress={() => void addManual(quick.name, quick.quantity, quick.unit)}
+                  loading={busy}
+                />
+              </View>
+            </ListGroup>
           ) : outOfStock.length > 0 ? (
             <View style={styles.suggestions}>
-              <Text style={styles.suggestionLabel}>Nestalo u kuhinji</Text>
-              <View style={styles.chips}>
+              <SectionTitle>Nestalo u kuhinji</SectionTitle>
+              <ChipWrap>
                 {outOfStock.map((entry) => {
                   const { ingredient } = entry;
                   return (
-                  <Pressable
-                    key={ingredient.id}
-                    onPress={() => void restock(entry)}
-                    style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Dodaj ${ingredient.name}`}
-                  >
-                    <Text style={styles.chipText}>
-                      {getIngredientEmoji(ingredient.name, ingredient.category, ingredient.emoji, ingredient.emojiSource)}{' '}
-                      {displayIngredientName(ingredient.name)}
-                    </Text>
-                  </Pressable>
+                    <Chip
+                      key={ingredient.id}
+                      emoji={getIngredientEmoji(ingredient.name, ingredient.category, ingredient.emoji, ingredient.emojiSource)}
+                      label={sentenceCase(displayIngredientName(ingredient.name))}
+                      accessibilityLabel={`Dodaj ${ingredient.name}`}
+                      onPress={() => void restock(entry)}
+                    />
                   );
                 })}
-              </View>
+              </ChipWrap>
             </View>
           ) : null}
 
@@ -310,8 +323,8 @@ export default function ShoppingScreen() {
 
           {sections.map((section) => (
             <View key={section.section}>
-              <Text style={styles.sectionTitle}>{section.section}</Text>
-              <View style={styles.group}>{section.items.map(renderItem)}</View>
+              <SectionTitle inset>{section.section}</SectionTitle>
+              <ListGroup style={styles.group}>{section.items.map(renderItem)}</ListGroup>
             </View>
           ))}
 
@@ -323,27 +336,39 @@ export default function ShoppingScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: cartOpen }}
               >
-                <Ionicons name={cartOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
+                <Ionicons name="cart" size={iconSize.sm} color={colors.successStrong} />
                 <Text style={styles.cartText} numberOfLines={1}>
                   U korpi ({inCart.length}): {inCart.map((item) => displayIngredientName(item.name).toLowerCase()).join(', ')}
                 </Text>
+                <Ionicons
+                  name={cartOpen ? 'chevron-up' : 'chevron-down'}
+                  size={iconSize.sm}
+                  color={colors.successStrong}
+                />
               </Pressable>
-              {cartOpen ? <View style={styles.group}>{inCart.map(renderItem)}</View> : null}
+              {cartOpen ? <ListGroup style={styles.group}>{inCart.map(renderItem)}</ListGroup> : null}
             </View>
           ) : null}
         </ScrollView>
       )}
 
       {inCart.length > 0 ? (
-        <View style={styles.bar}>
-          <Button title={`Završi kupovinu (${inCart.length})`} onPress={() => void finishShopping()} loading={busy} />
-        </View>
+        <BottomBar>
+          <Button
+            title={`Završi kupovinu (${inCart.length})`}
+            icon="checkmark-done"
+            onPress={() => void finishShopping()}
+            loading={busy}
+            style={styles.finish}
+          />
+        </BottomBar>
       ) : null}
 
       <ShoppingItemSheet
         item={editing}
         ingredient={editing?.ingredientId ? ingredientMap.get(editing.ingredientId) : undefined}
-        onClose={() => setEditing(null)} />
+        onClose={() => setEditing(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -354,46 +379,52 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   progress: {
-    height: 5,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceRaised,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.primary,
+    marginBottom: spacing.lg,
   },
   content: {
-    paddingBottom: layout.fabClearance,
+    flexGrow: 1,
+    paddingBottom: spacing.xxxl,
   },
   contentWithBar: {
-    paddingBottom: layout.actionBarClearance + spacing.xl,
+    paddingBottom: layout.actionBarClearance,
   },
   needs: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
-    borderRadius: radii.card,
+    padding: spacing.md,
+    gap: spacing.md,
+    borderRadius: radii.hero,
     borderWidth: 1,
-    borderColor: '#EBCDB4',
+    borderColor: colors.primaryBorder,
     backgroundColor: colors.primarySoft,
-    paddingTop: spacing.md,
-    overflow: 'hidden',
+  },
+  needsHead: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  needsIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
+  needsText: {
+    flex: 1,
+    minWidth: 0,
   },
   needsTitle: {
     ...typography.h3,
     color: colors.text,
-    paddingHorizontal: spacing.md,
   },
   needsHint: {
     ...typography.caption,
     color: colors.textSecondary,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.xs,
   },
-  needsButton: {
-    margin: spacing.md,
+  needsList: {
+    borderColor: colors.primaryBorder,
   },
   quickAdd: {
     flexDirection: 'row',
@@ -402,7 +433,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     paddingHorizontal: spacing.md,
     minHeight: layout.controlHeight,
-    borderRadius: radii.field,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -411,91 +442,45 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.text,
     flex: 1,
+    minWidth: 0,
     paddingVertical: spacing.sm,
+    ...noWebOutline,
   },
   quickPreview: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.sm,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingBottom: spacing.md,
   },
-  quickButton: {
-    marginHorizontal: spacing.md,
+  quickAction: {
+    padding: spacing.md,
   },
   suggestions: {
     marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-  },
-  suggestionLabel: {
-    ...typography.label,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    minHeight: hit.min - spacing.sm,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipText: {
-    ...typography.bodySmall,
-    color: colors.text,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  sectionTitle: {
-    ...typography.overline,
-    color: colors.success,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+    marginTop: spacing.lg,
   },
   group: {
     marginHorizontal: spacing.lg,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
   },
   cartHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
+    marginTop: spacing.xl,
     marginBottom: spacing.sm,
-    minHeight: hit.min,
-    paddingHorizontal: spacing.md,
+    minHeight: layout.controlHeight,
+    paddingHorizontal: spacing.lg,
     borderRadius: radii.card,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.successSoft,
   },
   cartText: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
+    ...typography.bodySmallStrong,
+    color: colors.successStrong,
     flex: 1,
   },
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  pressed: {
+    opacity: 0.7,
+  },
+  finish: {
+    flex: 1,
   },
 });

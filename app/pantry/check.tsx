@@ -5,9 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { amountStep, Stepper } from '@/components/ui/Stepper';
 import { getIngredientEmoji } from '@/constants/emojis';
-import { colors, spacing, typography } from '@/constants/theme';
+import { colors, radii, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { pickKitchenCheck } from '@/features/pantry/kitchenCheck';
 import { presenceQuantity, tracksPresence } from '@/features/pantry/presence';
 import { useIngredients } from '@/hooks/useIngredients';
@@ -15,6 +17,7 @@ import { usePantryItems, useUpdatePantryItem } from '@/hooks/usePantryItems';
 import { formatShortDay } from '@/lib/dates';
 import { formatAmount } from '@/lib/formatQuantity';
 import { displayIngredientName } from '@/lib/ingredientNames';
+import { sentenceCase } from '@/lib/sentenceCase';
 import type { PantryItem } from '@/types';
 
 /** Ten quick questions, so "fali" matches what is really in the kitchen. */
@@ -66,30 +69,31 @@ export default function KitchenCheckScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <Stack.Screen options={{ title: `Provera ${index + 1} od ${queue.length}` }} />
-      <View style={styles.progress}>
-        <View style={[styles.progressFill, { width: `${(index / queue.length) * 100}%` }]} />
-      </View>
+      <ProgressBar value={index / queue.length} style={styles.progress} />
       <View style={styles.content}>
-        <EmojiBadge
-          emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
-          size={88}
-          name={name}
-        />
-        <Text style={styles.title}>{name}</Text>
-        <Text style={styles.meta}>
-          {presence ? 'U aplikaciji: imam' : `U aplikaciji: ${formatAmount(item.quantity, item.unit)}`}
-          {' · izmenjeno '}
-          {formatShortDay(item.updatedAt.slice(0, 10))}
-        </Text>
-        {less !== null ? (
-          <Stepper
-            label="Ostalo"
-            value={formatAmount(less, item.unit)}
-            onMinus={() => setLess(Math.max(0, Math.round((less - step) * 1000) / 1000))}
-            onPlus={() => setLess(Math.round((less + step) * 1000) / 1000)}
-            minusDisabled={less <= 0}
+        <View style={styles.card}>
+          <EmojiBadge
+            emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
+            size={112}
+            name={name}
+            tint={categoryTint(ingredient?.category)}
           />
-        ) : null}
+          <Text style={styles.title}>{sentenceCase(name)}</Text>
+          <Text style={styles.meta}>
+            {presence ? 'U aplikaciji: imam' : `U aplikaciji: ${formatAmount(item.quantity, item.unit)}`}
+            {' · izmenjeno '}
+            {formatShortDay(item.updatedAt.slice(0, 10))}
+          </Text>
+          {less !== null ? (
+            <Stepper
+              label="Ostalo"
+              value={formatAmount(less, item.unit)}
+              onMinus={() => setLess(Math.max(0, Math.round((less - step) * 1000) / 1000))}
+              onPlus={() => setLess(Math.round((less + step) * 1000) / 1000)}
+              minusDisabled={less <= 0}
+            />
+          ) : null}
+        </View>
       </View>
       <View style={styles.actions}>
         {less !== null ? (
@@ -99,7 +103,7 @@ export default function KitchenCheckScreen() {
           </>
         ) : (
           <>
-            <Button title="Imam, tačno je" onPress={() => answer(item.quantity)} />
+            <Button title="Imam, tačno je" icon="checkmark" onPress={() => answer(item.quantity)} />
             {presence ? null : (
               <Button
                 title="Druga količina"
@@ -107,7 +111,7 @@ export default function KitchenCheckScreen() {
                 onPress={() => setLess(Math.round((item.quantity / 2) * 1000) / 1000)}
               />
             )}
-            <Button title="Nema više" variant="secondary" onPress={() => answer(presence ? presenceQuantity(false) : 0)} />
+            <Button title="Nema više" variant="outline" onPress={() => answer(presence ? presenceQuantity(false) : 0)} />
           </>
         )}
       </View>
@@ -121,22 +125,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   progress: {
-    height: 5,
     marginHorizontal: spacing.lg,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceRaised,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.primary,
   },
   content: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  card: {
+    alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.xl,
+    paddingVertical: spacing.xxxl,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.hero,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   title: {
     ...typography.h1,
@@ -144,7 +148,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   meta: {
-    ...typography.body,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     textAlign: 'center',
   },

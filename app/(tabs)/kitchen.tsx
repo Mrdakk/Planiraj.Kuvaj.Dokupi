@@ -1,21 +1,27 @@
 import { useMemo, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FabButton } from '@/components/ui/FabButton';
+import { ListCell } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SearchField } from '@/components/ui/SearchField';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SkeletonList } from '@/components/ui/SkeletonList';
 import { useToast } from '@/components/ui/Toast';
+import { Toggle } from '@/components/ui/Toggle';
 import { categoryToStoreSection, ingredientCategories, isIngredientCategory } from '@/constants/categories';
 import { getIngredientEmoji } from '@/constants/emojis';
-import { colors, hit, layout, radii, spacing, typography } from '@/constants/theme';
+import { colors, layout, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import type { Unit } from '@/constants/units';
 import { PantryQuantitySheet } from '@/features/pantry/PantryQuantitySheet';
 import { isPresenceInStock, presenceQuantity, tracksPresence } from '@/features/pantry/presence';
@@ -128,18 +134,7 @@ export default function KitchenScreen() {
         rightLabel="Brza provera kuhinje"
         onRightPress={() => router.push('/pantry/check')}
       />
-      <View style={styles.search}>
-        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Traži namirnicu"
-          placeholderTextColor={colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-        />
-      </View>
+      <SearchField value={search} onChangeText={setSearch} placeholder="Traži namirnicu" style={styles.search} />
       <ChipRow items={ingredientCategories} selected={category} onSelect={setCategory} allLabel="Sve" />
 
       {isLoading ? (
@@ -153,24 +148,26 @@ export default function KitchenScreen() {
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             duplicate && !search && !category ? (
-              <View style={styles.duplicate}>
-                <Text style={styles.duplicateTitle}>Možda je ista namirnica</Text>
-                <Text style={styles.duplicateText}>
-                  {displayIngredientName(duplicate.absorb.name)} i {displayIngredientName(duplicate.keep.name)}
-                </Text>
+              <Card style={styles.duplicate}>
+                <View>
+                  <Text style={styles.duplicateTitle}>Možda je ista namirnica</Text>
+                  <Text style={styles.duplicateText}>
+                    {displayIngredientName(duplicate.absorb.name)} i {displayIngredientName(duplicate.keep.name)}
+                  </Text>
+                </View>
                 <View style={styles.duplicateActions}>
-                  <Button title="Spoji" onPress={() => setConfirmMerge(true)} style={styles.duplicateButton} />
                   <Button
                     title="Nije isto"
-                    variant="secondary"
+                    variant="outline"
                     onPress={() => markDifferent(duplicate.key)}
                     style={styles.duplicateButton}
                   />
+                  <Button title="Spoji" onPress={() => setConfirmMerge(true)} style={styles.duplicateButton} />
                 </View>
-              </View>
+              </Card>
             ) : null
           }
-          renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
+          renderSectionHeader={({ section }) => <SectionTitle inset>{section.title}</SectionTitle>}
           renderItem={({ item, index, section }) => {
             const ingredient = ingredientMap.get(item.ingredientId);
             const name = displayIngredientName(ingredient?.name ?? item.ingredientId);
@@ -178,16 +175,12 @@ export default function KitchenScreen() {
             const gone = section.key === 'gone';
             const expiry = expiryLabel(item.expiresAt);
             return (
-              <View
-                style={[
-                  styles.cell,
-                  index === 0 && styles.cellFirst,
-                  index === section.data.length - 1 && styles.cellLast,
-                ]}
-              >
+              <ListCell first={index === 0} last={index === section.data.length - 1}>
                 <ListRow
                   emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
+                  tint={categoryTint(ingredient?.category)}
                   title={name}
+                  subtitleTone={expiry ? 'warning' : 'muted'}
                   subtitle={gone ? undefined : expiry ?? (presence ? 'bez brojanja' : undefined)}
                   muted={gone}
                   trailing={!gone && !presence ? formatAmount(item.quantity, item.unit) : undefined}
@@ -195,16 +188,14 @@ export default function KitchenScreen() {
                   onTrailingPress={() => setEditing(item)}
                   trailingNode={
                     gone ? (
-                      <Pressable
-                        onPress={() => void addToList(item)}
-                        accessibilityRole="button"
+                      <Chip
+                        label="Na listu"
+                        icon="add"
                         accessibilityLabel={`Dodaj ${name} na listu`}
-                        style={({ pressed }) => [styles.restock, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.restockText}>+ Na listu</Text>
-                      </Pressable>
+                        onPress={() => void addToList(item)}
+                      />
                     ) : presence ? (
-                      <Switch
+                      <Toggle
                         value={isPresenceInStock(item.quantity)}
                         onValueChange={(value) =>
                           updatePantry.mutate({
@@ -213,15 +204,13 @@ export default function KitchenScreen() {
                             updatedAt: new Date().toISOString(),
                           })
                         }
-                        trackColor={{ false: colors.border, true: colors.primary }}
-                        thumbColor={colors.switchThumb}
-                        accessibilityLabel={`${name}: imam`}
+                        label={`${name}: imam`}
                       />
                     ) : undefined
                   }
                   onPress={() => router.push(`/pantry/${item.id}`)}
                 />
-              </View>
+              </ListCell>
             );
           }}
         />
@@ -234,7 +223,7 @@ export default function KitchenScreen() {
       )}
 
       <FabButton
-        title="+ Dodaj namirnicu"
+        title="Dodaj namirnicu"
         onPress={() =>
           router.push(category ? `/pantry/create?category=${encodeURIComponent(category)}` : '/pantry/create')
         }
@@ -264,62 +253,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
-    paddingHorizontal: spacing.md,
-    minHeight: layout.controlHeight,
-    borderRadius: radii.field,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  searchInput: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-    paddingVertical: spacing.sm,
   },
   list: {
-    paddingBottom: layout.fabClearance + spacing.lg,
-  },
-  sectionTitle: {
-    ...typography.overline,
-    color: colors.success,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  cell: {
-    marginHorizontal: spacing.lg,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceAlt,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  cellFirst: {
-    borderTopColor: colors.border,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
-  },
-  cellLast: {
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: radii.card,
-    borderBottomRightRadius: radii.card,
+    paddingBottom: layout.fabClearance,
   },
   duplicate: {
     marginHorizontal: spacing.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryBorder,
   },
   duplicateTitle: {
     ...typography.h3,
@@ -335,21 +278,5 @@ const styles = StyleSheet.create({
   },
   duplicateButton: {
     flex: 1,
-  },
-  restock: {
-    minHeight: hit.min - spacing.sm,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  restockText: {
-    ...typography.label,
-    color: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
   },
 });

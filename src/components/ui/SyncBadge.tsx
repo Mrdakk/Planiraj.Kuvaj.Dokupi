@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppSheet } from '@/components/ui/AppSheet';
 import { Button } from '@/components/ui/Button';
-import { colors, hit, radii, spacing, typography } from '@/constants/theme';
+import { colors, hit, iconSize, radii, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/appStore';
 import { autoSync } from '@/sync/runtime';
 
@@ -36,17 +36,20 @@ export function SyncBadge() {
         accessibilityLabel={offline ? 'Van mreže' : 'Izmene se ne šalju'}
         style={({ pressed }) => [styles.badge, pressed && styles.pressed]}
       >
-        <Ionicons name="cloud-offline-outline" size={16} color={colors.danger} />
+        <Ionicons name="cloud-offline-outline" size={iconSize.xs} color={colors.dangerStrong} />
         <Text style={styles.text}>{offline ? 'Van mreže' : 'Ne šalje se'}</Text>
       </Pressable>
       <AppSheet
         visible={open}
         onClose={() => setOpen(false)}
         title={offline ? 'Nema veze sa serverom' : 'Neke izmene nisu poslate'}
-        subtitle="Sve što uradiš ostaje na ovom telefonu i šalje se čim bude moguće. Ukućani do tada ne vide te izmene."
         icon="cloud-offline-outline"
+        tone="danger"
+        footer={<Button title="Sinhronizuj sada" icon="sync" onPress={() => void retry()} loading={busy} />}
       >
-        <Button title="Sinhronizuj sada" onPress={() => void retry()} loading={busy} />
+        <Text style={styles.message}>
+          Sve što uradiš ostaje na ovom telefonu i šalje se čim bude moguće. Ukućani do tada ne vide te izmene.
+        </Text>
       </AppSheet>
     </>
   );
@@ -56,7 +59,7 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.xs + spacing.xxs,
     minHeight: hit.min - spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
@@ -64,7 +67,11 @@ const styles = StyleSheet.create({
   },
   text: {
     ...typography.label,
-    color: colors.danger,
+    color: colors.dangerStrong,
+  },
+  message: {
+    ...typography.body,
+    color: colors.textSecondary,
   },
   pressed: {
     opacity: 0.7,

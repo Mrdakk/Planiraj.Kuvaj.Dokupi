@@ -43,11 +43,9 @@ async function press(locator: Locator) {
 }
 
 async function chooseGrams(page: Page) {
-  await page
-    .locator('select')
-    .filter({ has: page.locator('option[value="g"]') })
-    .last()
-    .selectOption('g');
+  await page.getByRole('button', { name: /^Jedinica/ }).last().click();
+  await press(page.getByRole('button', { name: 'g', exact: true }));
+  await expect(page.getByRole('button', { name: 'Jedinica: g', exact: true }).last()).toBeVisible();
 }
 
 test('glavni tok od kuhinje do kupovine', async ({ page }) => {
@@ -66,7 +64,7 @@ test('glavni tok od kuhinje do kupovine', async ({ page }) => {
 
   // Kuhinja: 200 g pirinča, u grupi „Imam“.
   await tab(page, 'Kuhinja');
-  await page.getByText('+ Dodaj namirnicu').click();
+  await page.getByRole('button', { name: 'Dodaj namirnicu', exact: true }).click();
   await page.getByLabel('Naziv sastojka').fill('Pirinač');
   await page.getByLabel('Količina').fill('200');
   await chooseGrams(page);

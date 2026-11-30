@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FabButton } from '@/components/ui/FabButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SkeletonList } from '@/components/ui/SkeletonList';
 import { colors } from '@/constants/theme';
@@ -14,7 +15,7 @@ export default function RecipesScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScreenHeader title="Recepti" onAdd={() => setNewOpen(true)} addLabel="Novi recept" />
+      <ScreenHeader title="Recepti" />
       {isLoading ? (
         <SkeletonList />
       ) : (
@@ -22,10 +23,9 @@ export default function RecipesScreen() {
           recipes={recipes ?? []}
           emptyTitle="Još nemaš recepata"
           emptyMessage="Nalepi link recepta sa sajta ili TikToka, ili ga upiši ručno."
-          emptyActionTitle="Dodaj recept"
-          onEmptyAction={() => setNewOpen(true)}
         />
       )}
+      <FabButton title="Novi recept" onPress={() => setNewOpen(true)} />
       <NewRecipeSheet visible={newOpen} onClose={() => setNewOpen(false)} />
     </SafeAreaView>
   );

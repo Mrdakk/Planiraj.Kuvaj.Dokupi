@@ -1,44 +1,49 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle, TextStyle } from 'react-native';
-import { colors, layout, radii, spacing, typography } from '@/constants/theme';
+import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { colors, iconSize, layout, radii, spacing, typography } from '@/constants/theme';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+/**
+ * primary: the one main action. secondary: another good choice, tinted. outline: neutral,
+ * e.g. "Otkaži". danger: deletes something. ghost: text only, for the least important one.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  icon?: keyof typeof Ionicons.glyphMap;
   disabled?: boolean;
   loading?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
 
-const BACKGROUND: Record<ButtonVariant, string> = {
-  primary: colors.primary,
-  secondary: colors.surfaceRaised,
-  danger: colors.danger,
-  ghost: 'transparent',
-};
-
-const FOREGROUND: Record<ButtonVariant, string> = {
-  primary: colors.onPrimary,
-  secondary: colors.text,
-  danger: colors.onPrimary,
-  ghost: colors.text,
+const PALETTE: Record<ButtonVariant, { bg: string; pressed: string; fg: string; border: string }> = {
+  primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.onPrimary, border: 'transparent' },
+  secondary: {
+    bg: colors.primarySoft,
+    pressed: colors.primarySoftPressed,
+    fg: colors.primaryStrong,
+    border: 'transparent',
+  },
+  outline: { bg: colors.surface, pressed: colors.surfacePressed, fg: colors.text, border: colors.border },
+  danger: { bg: colors.danger, pressed: colors.dangerPressed, fg: colors.onPrimary, border: 'transparent' },
+  ghost: { bg: 'transparent', pressed: colors.track, fg: colors.textSecondary, border: 'transparent' },
 };
 
 export function Button({
   title,
   onPress,
   variant = 'primary',
+  icon,
   disabled = false,
   loading = false,
   style,
-  textStyle,
   accessibilityLabel,
 }: ButtonProps) {
   const inactive = disabled || loading;
+  const palette = PALETTE[variant];
   return (
     <Pressable
       onPress={onPress}
@@ -48,17 +53,18 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [
         styles.button,
-        variant === 'ghost' && styles.ghost,
-        { backgroundColor: BACKGROUND[variant] },
+        { backgroundColor: pressed ? palette.pressed : palette.bg, borderColor: palette.border },
         disabled && !loading && styles.disabled,
-        pressed && styles.pressed,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={FOREGROUND[variant]} />
+        <ActivityIndicator color={palette.fg} />
       ) : (
-        <Text style={[styles.text, { color: FOREGROUND[variant] }, textStyle]}>{title}</Text>
+        <>
+          {icon ? <Ionicons name={icon} size={iconSize.sm} color={palette.fg} /> : null}
+          <Text style={[styles.text, { color: palette.fg }]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -66,25 +72,22 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.button,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
     minHeight: layout.controlHeight,
-    flexDirection: 'row',
-  },
-  ghost: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.button,
     borderWidth: 1,
-    borderColor: colors.border,
   },
   disabled: {
-    opacity: 0.45,
-  },
-  pressed: {
-    opacity: 0.8,
+    opacity: 0.4,
   },
   text: {
     ...typography.button,
+    textAlign: 'center',
+    flexShrink: 1,
   },
 });

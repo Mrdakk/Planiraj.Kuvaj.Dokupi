@@ -1,9 +1,10 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, typography, spacing } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonList } from '@/components/ui/SkeletonList';
 import { useMeal } from '@/hooks/useMealPlans';
 import { useRecipes } from '@/hooks/useRecipes';
 import { invalidateAfterMealChange } from '@/hooks/invalidate';
@@ -26,7 +27,7 @@ export default function EditMealScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <Stack.Screen options={screenOptions} />
-        <Text style={styles.loadingText}>Učitavanje...</Text>
+        <SkeletonList rows={4} />
       </SafeAreaView>
     );
   }
@@ -89,10 +90,5 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  loadingText: {
-    ...typography.body,
-    color: colors.textSecondary,
-    padding: spacing.lg,
   },
 });

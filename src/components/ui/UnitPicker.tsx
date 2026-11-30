@@ -1,53 +1,14 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
-import { allUnits, type Unit } from '@/constants/units';
-import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+import { SelectField, type SelectGroup } from '@/components/ui/SelectField';
+import { countUnits, volumeUnits, weightUnits, type Unit } from '@/constants/units';
 
-export function UnitPicker({
-  value,
-  onChange,
-  label = 'Jedinica',
-}: {
-  value: Unit;
-  onChange: (unit: Unit) => void;
-  label?: string;
-}) {
-  return (
-    <View style={styles.container}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={styles.field}>
-        <Picker
-          dropdownIconColor={colors.text}
-          style={styles.picker}
-          selectedValue={value}
-          onValueChange={(next) => onChange(next as Unit)}
-          accessibilityLabel={label}
-        >
-          {allUnits.map((unit) => (
-            <Picker.Item color={colors.text} key={unit} label={unit} value={unit} />
-          ))}
-        </Picker>
-      </View>
-    </View>
-  );
+const toOptions = (units: readonly Unit[]) => units.map((unit) => ({ value: unit, label: unit }));
+
+const GROUPS: SelectGroup<Unit>[] = [
+  { title: 'Težina', options: toOptions(weightUnits) },
+  { title: 'Zapremina', options: toOptions(volumeUnits) },
+  { title: 'Komadi i mere', options: toOptions(countUnits) },
+];
+
+export function UnitPicker({ value, onChange }: { value: Unit; onChange: (unit: Unit) => void }) {
+  return <SelectField label="Jedinica" value={value} onChange={onChange} groups={GROUPS} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: spacing.md,
-  },
-  label: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  field: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  picker: {
-    color: colors.text,
-  },
-});

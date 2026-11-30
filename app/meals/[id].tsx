@@ -1,24 +1,29 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionMenuSheet, type MenuAction } from '@/components/ui/ActionMenuSheet';
 import { AppSheet, SheetFooter } from '@/components/ui/AppSheet';
+import { BottomBar } from '@/components/ui/BottomBar';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { DateField } from '@/components/ui/DateField';
-import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Field } from '@/components/ui/Field';
+import { HeroHeader } from '@/components/ui/HeroHeader';
+import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SkeletonList } from '@/components/ui/SkeletonList';
-import { Stepper } from '@/components/ui/Stepper';
+import { StepList } from '@/components/ui/StepList';
+import { StepperRow } from '@/components/ui/Stepper';
 import { useToast } from '@/components/ui/Toast';
 import { mealTypes, type MealType } from '@/constants/categories';
 import { getRecipeEmoji } from '@/constants/emojis';
-import { colors, hit, layout, radii, spacing, typography } from '@/constants/theme';
+import { colors, layout, mealColors, spacing, typography } from '@/constants/theme';
 import { buildMealCookView } from '@/features/cooking/cookView';
 import { CookMealSheet } from '@/features/cooking/CookMealSheet';
 import { IngredientStockList, useIngredientStock } from '@/features/cooking/IngredientStockList';
@@ -177,43 +182,36 @@ export default function MealDetailScreen() {
           title,
           headerTitle: '',
           headerRight: () => (
-            <Pressable
-              onPress={() => setMenuOpen(true)}
-              hitSlop={hit.slop}
-              accessibilityRole="button"
-              accessibilityLabel="Još radnji"
-              style={styles.headerButton}
-            >
-              <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
-            </Pressable>
+            <IconButton icon="ellipsis-horizontal" label="Još radnji" onPress={() => setMenuOpen(true)} />
           ),
         }}
       />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <EmojiBadge emoji={isNote ? '📝' : getRecipeEmoji(title, recipe?.emoji)} size={56} name={title} />
-          <View style={styles.heroText}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.subtitle}>
-              {formatShortDay(meal.date)} · {meal.mealType}
-              {meal.isCooked ? ' · skuvano' : ''}
-              {cookName ? ` · kuva ${cookName}` : ''}
-            </Text>
-          </View>
-        </View>
+        <HeroHeader
+          emoji={isNote ? '📝' : getRecipeEmoji(title, recipe?.emoji)}
+          tint={mealColors[meal.mealType].soft}
+          title={title}
+          facts={[
+            { icon: 'calendar-outline', label: `${formatShortDay(meal.date)} · ${meal.mealType}` },
+            ...(cookName ? [{ icon: 'person-outline' as const, label: `Kuva ${cookName}` }] : []),
+            ...(meal.isCooked ? [{ icon: 'checkmark-circle' as const, label: 'Skuvano' }] : []),
+          ]}
+        />
 
         {isNote ? (
-          <Text style={styles.body}>Beleška u planu. Ne menja kupovinu ni kuhinju.</Text>
+          <Text style={[styles.body, styles.center]}>Beleška u planu. Ne menja kupovinu ni kuhinju.</Text>
         ) : !recipe ? (
-          <Text style={styles.body}>Recept ovog obroka je obrisan. Obrok možeš da obrišeš iz menija ⋯.</Text>
+          <Text style={[styles.body, styles.center]}>Recept ovog obroka je obrisan. Obrok možeš da obrišeš iz menija ⋯.</Text>
         ) : (
           <>
-            <View style={styles.servings}>
-              <Text style={styles.servingsLabel}>Porcije</Text>
+            <Card>
               {meal.isCooked ? (
-                <Text style={styles.servingsValue}>{formatServings(meal.servings)}</Text>
+                <View style={styles.servings}>
+                  <Text style={styles.servingsLabel}>Porcije</Text>
+                  <Text style={styles.servingsValue}>{formatServings(meal.servings)}</Text>
+                </View>
               ) : (
-                <Stepper
+                <StepperRow
                   label="Porcije"
                   value={String(meal.servings)}
                   onMinus={() => void changeServings(meal.servings - 1)}
@@ -221,7 +219,7 @@ export default function MealDetailScreen() {
                   minusDisabled={meal.servings <= 1}
                 />
               )}
-            </View>
+            </Card>
             {cookView && cookView.ingredients.length > 0 ? (
               <IngredientStockList
                 lines={cookView.ingredients}
@@ -232,17 +230,11 @@ export default function MealDetailScreen() {
             ) : null}
             {cookView && cookView.steps.length > 0 ? (
               <View>
-                <Text style={styles.sectionTitle}>Koraci</Text>
-                <View style={styles.card}>
-                  {cookView.steps.map((step, index) => (
-                    <View key={index} style={styles.stepRow}>
-                      <Text style={styles.stepNumber}>{index + 1}.</Text>
-                      <Text style={styles.stepText}>{step}</Text>
-                    </View>
-                  ))}
-                </View>
+                <SectionTitle>Koraci</SectionTitle>
+                <StepList steps={cookView.steps} />
                 <Button
                   title="Kuvaj korak po korak"
+                  icon="play"
                   variant="secondary"
                   onPress={() => router.push(`/meals/cook/${meal.id}`)}
                   style={styles.stepButton}
@@ -251,14 +243,18 @@ export default function MealDetailScreen() {
             ) : null}
             {cookView?.recipeNotes ? (
               <View>
-                <Text style={styles.sectionTitle}>Napomena recepta</Text>
-                <Text style={styles.body}>{cookView.recipeNotes}</Text>
+                <SectionTitle>Napomena recepta</SectionTitle>
+                <Card>
+                  <Text style={styles.body}>{cookView.recipeNotes}</Text>
+                </Card>
               </View>
             ) : null}
             {cookView?.mealNotes ? (
               <View>
-                <Text style={styles.sectionTitle}>Napomena</Text>
-                <Text style={styles.body}>{cookView.mealNotes}</Text>
+                <SectionTitle>Napomena</SectionTitle>
+                <Card>
+                  <Text style={styles.body}>{cookView.mealNotes}</Text>
+                </Card>
               </View>
             ) : null}
           </>
@@ -266,9 +262,9 @@ export default function MealDetailScreen() {
       </ScrollView>
 
       {recipe && !meal.isCooked ? (
-        <View style={styles.bar}>
-          <Button title="Skuvano" onPress={() => setCookOpen(true)} />
-        </View>
+        <BottomBar>
+          <Button title="Skuvano" icon="checkmark-circle-outline" onPress={() => setCookOpen(true)} style={styles.main} />
+        </BottomBar>
       ) : null}
 
       <ActionMenuSheet visible={menuOpen} title={title} actions={actions} onClose={() => setMenuOpen(false)} />
@@ -279,10 +275,11 @@ export default function MealDetailScreen() {
         actions={[
           ...members.map((member) => ({
             label: member.name,
-            icon: (member.id === meal.cookMemberId ? 'checkmark-circle' : 'person-outline') as MenuAction['icon'],
+            icon: 'person-outline' as const,
+            selected: member.id === meal.cookMemberId,
             onPress: () => void setCook(member.id),
           })),
-          { label: 'Nije određeno', icon: 'remove-circle-outline', onPress: () => void setCook(null) },
+          { label: 'Nije određeno', icon: 'remove-circle-outline', selected: !meal.cookMemberId, onPress: () => void setCook(null) },
         ]}
       />
       <CookMealSheet
@@ -308,14 +305,15 @@ export default function MealDetailScreen() {
         }
       >
         <DateField label="Datum" value={targetDate} onChange={(next) => next && setTargetDate(next)} minimumDate={todayISO()} />
-        <Text style={styles.label}>Obrok</Text>
-        <ChipRow
-          items={mealTypes}
-          selected={targetType}
-          onSelect={(value) => value && setTargetType(value as MealType)}
-          allowDeselect={false}
-          padded={false}
-        />
+        <Field label="Obrok">
+          <ChipRow
+            items={mealTypes}
+            selected={targetType}
+            onSelect={(value) => value && setTargetType(value as MealType)}
+            allowDeselect={false}
+            padded={false}
+          />
+        </Field>
       </AppSheet>
       <AppSheet
         visible={noteOpen}
@@ -345,32 +343,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  headerButton: {
-    minWidth: hit.min,
-    minHeight: hit.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     padding: spacing.lg,
-    paddingBottom: layout.actionBarClearance + spacing.lg,
-    gap: spacing.lg,
-  },
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  heroText: {
-    flex: 1,
-  },
-  title: {
-    ...typography.h1,
-    color: colors.text,
-  },
-  subtitle: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
+    paddingTop: spacing.sm,
+    paddingBottom: layout.actionBarClearance,
+    gap: spacing.xl,
   },
   servings: {
     flexDirection: 'row',
@@ -385,57 +362,17 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textSecondary,
   },
-  sectionTitle: {
-    ...typography.overline,
-    color: colors.success,
-    marginBottom: spacing.sm,
-  },
-  card: {
-    padding: spacing.md,
-    gap: spacing.sm,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  stepNumber: {
-    ...typography.body,
-    fontWeight: '700',
-    color: colors.primary,
-    width: layout.stepIndexWidth,
-  },
-  stepText: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-  },
   stepButton: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
   body: {
     ...typography.body,
     color: colors.textSecondary,
   },
-  label: {
-    ...typography.label,
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+  center: {
+    textAlign: 'center',
   },
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
-    backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  main: {
+    flex: 1,
   },
 });

@@ -1,14 +1,10 @@
-import { StyleSheet, View, ViewProps } from 'react-native';
-import { colors, radii, spacing, shadows } from '@/constants/theme';
+import { StyleSheet, View, type ViewProps } from 'react-native';
+import { colors, radii, spacing } from '@/constants/theme';
 
-interface CardProps extends ViewProps {
-  children: React.ReactNode;
-  tone?: 'dark' | 'bone';
-}
-
-export function Card({ children, style, tone = 'dark', ...rest }: CardProps) {
+/** White padded block. Lists of rows use `ListGroup` instead. */
+export function Card({ children, style, ...rest }: ViewProps) {
   return (
-    <View style={[styles.card, tone === 'bone' && styles.bone, style]} {...rest}>
+    <View style={[styles.card, style]} {...rest}>
       {children}
     </View>
   );
@@ -18,10 +14,9 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
-    ...shadows.md,
-  },
-  bone: {
-    backgroundColor: colors.surfaceAlt,
+    gap: spacing.md,
   },
 });

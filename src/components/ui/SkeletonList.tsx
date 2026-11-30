@@ -1,53 +1,66 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { ListGroup } from '@/components/ui/ListGroup';
 import { colors, layout, radii, spacing } from '@/constants/theme';
 
-/** Grey outlines of rows shown while a list loads, instead of "Učitavanje...". */
+/** Breathing outlines of rows shown while a list loads, instead of "Učitavanje...". */
 export function SkeletonList({ rows = 5 }: { rows?: number }) {
+  const pulse = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const useNativeDriver = Platform.OS !== 'web';
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver }),
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
   return (
     <View style={styles.wrap} accessibilityLabel="Učitavanje" accessibilityRole="progressbar">
-      {Array.from({ length: rows }, (_, index) => (
-        <View key={index} style={styles.row}>
-          <View style={styles.badge} />
-          <View style={styles.lines}>
-            <View style={[styles.line, { width: `${70 - (index % 3) * 12}%` }]} />
-            <View style={[styles.line, styles.short]} />
-          </View>
-        </View>
-      ))}
+      <ListGroup>
+        {Array.from({ length: rows }, (_, index) => (
+          <Animated.View key={index} style={[styles.row, { opacity: pulse }]}>
+            <View style={styles.badge} />
+            <View style={styles.lines}>
+              <View style={[styles.line, { width: `${70 - (index % 3) * 12}%` }]} />
+              <View style={[styles.line, styles.short]} />
+            </View>
+          </Animated.View>
+        ))}
+      </ListGroup>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    marginHorizontal: spacing.lg,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
+    paddingHorizontal: spacing.lg,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    minHeight: 60,
+    minHeight: layout.rowHeight,
   },
   badge: {
     width: layout.listEmoji,
     height: layout.listEmoji,
-    borderRadius: layout.listEmoji / 2,
-    backgroundColor: colors.surfaceRaised,
+    borderRadius: radii.field,
+    backgroundColor: colors.track,
   },
   lines: {
     flex: 1,
     gap: spacing.sm,
   },
   line: {
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: colors.surfaceRaised,
+    height: 10,
+    borderRadius: radii.pill,
+    backgroundColor: colors.track,
   },
   short: {
     width: '35%',

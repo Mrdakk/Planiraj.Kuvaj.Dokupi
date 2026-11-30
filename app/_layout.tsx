@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet } from 'react-native';
+import { Appearance, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { recategorizeIngredients } from '@/features/ingredients/recategorize';
@@ -27,6 +27,11 @@ import { OnboardingScreen } from '@/features/household/OnboardingScreen';
 import { colors, fonts, typography } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+// The palette is light only. Without this, anything Android draws itself (dialogs, text
+// handles) follows the phone's dark mode: `userInterfaceStyle` in app.json is ignored there
+// unless expo-system-ui is built in.
+Appearance.setColorScheme?.('light');
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -151,6 +156,7 @@ function AppShell() {
         headerTitleStyle: {
           fontFamily: fonts.bodySemi,
           fontSize: typography.h3.fontSize,
+          fontWeight: 'normal',
           color: colors.text,
         },
         contentStyle: { backgroundColor: colors.background },

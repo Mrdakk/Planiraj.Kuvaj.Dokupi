@@ -7,13 +7,14 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "primaryColor": "#B04A17",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#EFE7DA"
     },
     "androidNavigationBar": {
-      "backgroundColor": "#EFE7DA",
+      "backgroundColor": "#FAF5EC",
       "barStyle": "dark-content"
     },
     "ios": {
@@ -38,7 +39,6 @@
       "expo-router",
       "expo-sqlite",
       "expo-image",
-      "@react-native-community/datetimepicker",
       [
         "expo-camera",
         {

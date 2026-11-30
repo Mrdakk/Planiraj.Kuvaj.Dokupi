@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
 import * as Network from 'expo-network';
@@ -7,12 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
-import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+import { colors, radii, spacing, typography } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useAppStore } from '@/store/appStore';
 import { createHousehold, joinHousehold } from './service';
 import { StarterRecipesScreen } from './StarterRecipesScreen';
 import { parseJoinPayload } from './membership';
+
+const LOGO = require('../../../assets/icon.png') as number;
 
 type Step = 'name' | 'choice' | 'scan' | 'starter';
 
@@ -142,96 +144,114 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {step === 'name' ? (
-        <View style={styles.content}>
-          <Text style={styles.title}>Ko kuva ovde?</Text>
-          <Text style={styles.subtitle}>
-            Unesi ime. Ako se kasnije vratiš na porodicu, isto ime te vraća na tvoj nalog.
-          </Text>
-          <Input
-            label="Ime"
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
-            autoCorrect={false}
-            placeholder="npr. Mama"
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button title="Nastavi" onPress={goToChoice} disabled={busy} />
-        </View>
-      ) : null}
-
-      {step === 'choice' ? (
-        <View style={styles.content}>
-          <Text style={styles.title}>Porodica</Text>
-          <Text style={styles.subtitle}>Zdravo, {name.trim()}. Nova kuhinja ili se pridružuješ postojećoj?</Text>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button title="Nova porodica" onPress={() => void submitCreate()} loading={busy} />
-          <Button
-            title="Pridruži se (QR)"
-            variant="secondary"
-            onPress={() => {
-              setError(null);
-              handledScan.current = false;
-              setStep('scan');
-            }}
-            disabled={busy}
-          />
-          <Button title="Nazad" variant="ghost" onPress={() => setStep('name')} disabled={busy} />
-        </View>
-      ) : null}
-
-      {step === 'scan' ? (
-        <View style={styles.scanWrap}>
-          <Text style={styles.title}>Skeniraj QR porodice</Text>
-          <Text style={styles.subtitle}>Ako kamera ne radi, unesi kod ispod.</Text>
-
-          {!permission?.granted ? (
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          {step === 'name' ? (
             <View style={styles.content}>
+              <Brand />
+              <Text style={styles.title}>Ko kuva ovde?</Text>
               <Text style={styles.subtitle}>
-                {permission && !permission.canAskAgain
-                  ? 'Kamera je isključena za ovu aplikaciju. Uključi je u podešavanjima telefona ili unesi kod ispod.'
-                  : 'Treba nam kamera samo za QR kod.'}
+                Unesi ime. Ako se kasnije vratiš na porodicu, isto ime te vraća na tvoj nalog.
               </Text>
-              {permission && !permission.canAskAgain ? (
-                <Button title="Otvori podešavanja" onPress={() => void Linking.openSettings()} />
-              ) : (
-                <Button title="Dozvoli kameru" onPress={() => void requestPermission()} />
-              )}
+              <Input
+                label="Ime"
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="words"
+                autoCorrect={false}
+                placeholder="npr. Mama"
+              />
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <Button title="Nastavi" onPress={goToChoice} disabled={busy} />
             </View>
-          ) : (
-            <CameraView
-              style={styles.camera}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={({ data }) => {
-                if (handledScan.current || busy) return;
-                handledScan.current = true;
-                void submitJoin(data);
-              }}
-            />
-          )}
+          ) : null}
 
-          <View style={styles.manual}>
-            <Input
-              label="Kod porodice"
-              value={manualCode}
-              onChangeText={setManualCode}
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="UUID ili planirajkuvajdokupi://join/…"
-            />
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            <Button
-              title="Pridruži se kodom"
-              onPress={() => void submitJoin(manualCode)}
-              loading={busy}
-            />
-            <Button title="Nazad" variant="ghost" onPress={() => setStep('choice')} disabled={busy} />
-          </View>
-        </View>
-      ) : null}
+          {step === 'choice' ? (
+            <View style={styles.content}>
+              <Brand />
+              <Text style={styles.title}>Porodica</Text>
+              <Text style={styles.subtitle}>Zdravo, {name.trim()}. Nova kuhinja ili se pridružuješ postojećoj?</Text>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <Button title="Nova porodica" icon="home-outline" onPress={() => void submitCreate()} loading={busy} />
+              <Button
+                title="Pridruži se (QR)"
+                icon="qr-code-outline"
+                variant="secondary"
+                onPress={() => {
+                  setError(null);
+                  handledScan.current = false;
+                  setStep('scan');
+                }}
+                disabled={busy}
+              />
+              <Button title="Nazad" variant="ghost" onPress={() => setStep('name')} disabled={busy} />
+            </View>
+          ) : null}
+
+          {step === 'scan' ? (
+            <View style={styles.scanWrap}>
+              <Text style={styles.title}>Skeniraj QR porodice</Text>
+              <Text style={styles.subtitle}>Ako kamera ne radi, unesi kod ispod.</Text>
+
+              {!permission?.granted ? (
+                <View style={styles.permission}>
+                  <Text style={styles.subtitle}>
+                    {permission && !permission.canAskAgain
+                      ? 'Kamera je isključena za ovu aplikaciju. Uključi je u podešavanjima telefona ili unesi kod ispod.'
+                      : 'Treba nam kamera samo za QR kod.'}
+                  </Text>
+                  {permission && !permission.canAskAgain ? (
+                    <Button title="Otvori podešavanja" onPress={() => void Linking.openSettings()} />
+                  ) : (
+                    <Button title="Dozvoli kameru" onPress={() => void requestPermission()} />
+                  )}
+                </View>
+              ) : (
+                <CameraView
+                  style={styles.camera}
+                  facing="back"
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={({ data }) => {
+                    if (handledScan.current || busy) return;
+                    handledScan.current = true;
+                    void submitJoin(data);
+                  }}
+                />
+              )}
+
+              <View style={styles.manual}>
+                <Input
+                  label="Kod porodice"
+                  value={manualCode}
+                  onChangeText={setManualCode}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="UUID ili planirajkuvajdokupi://join/…"
+                />
+                {error ? <Text style={styles.error}>{error}</Text> : null}
+                <Button
+                  title="Pridruži se kodom"
+                  onPress={() => void submitJoin(manualCode)}
+                  loading={busy}
+                />
+                <Button title="Nazad" variant="ghost" onPress={() => setStep('choice')} disabled={busy} />
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function Brand() {
+  return (
+    <View style={styles.brand}>
+      <View style={styles.logoCrop}>
+        <Image source={LOGO} style={styles.logo} accessibilityIgnoresInvertColors />
+      </View>
+      <Text style={styles.brandText}>Planiraj. Kuvaj. Dokupi.</Text>
+    </View>
   );
 }
 
@@ -240,13 +260,48 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  flex: {
+    flex: 1,
+  },
+  scroll: {
+    flexGrow: 1,
+  },
   content: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  brand: {
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.xxl,
+  },
+  /** The icon is a plate on a square; only the plate is shown. */
+  logoCrop: {
+    width: 112,
+    height: 112,
+    borderRadius: radii.pill,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: {
+    width: 186,
+    height: 186,
+  },
+  brandText: {
+    ...typography.overline,
+    color: colors.success,
+  },
+  scanWrap: {
+    flexGrow: 1,
     padding: spacing.lg,
     gap: spacing.md,
   },
-  scanWrap: {
-    flex: 1,
-    padding: spacing.lg,
+  permission: {
+    flexGrow: 1,
+    justifyContent: 'center',
     gap: spacing.md,
   },
   title: {
@@ -262,12 +317,12 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   camera: {
-    flex: 1,
-    borderRadius: borderRadius.xl,
+    flexGrow: 1,
+    borderRadius: radii.hero,
     overflow: 'hidden',
-    minHeight: 240,
+    minHeight: 260,
   },
   manual: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
 });

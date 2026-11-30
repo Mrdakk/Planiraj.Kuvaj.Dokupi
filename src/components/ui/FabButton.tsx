@@ -1,56 +1,47 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { borderRadius, colors, layout, shadows, spacing, typography } from '@/constants/theme';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { colors, iconSize, layout, radii, shadows, spacing, typography } from '@/constants/theme';
 
+/** The main "add" of a tab, in thumb reach. */
 export function FabButton({
   title,
+  icon = 'add',
   onPress,
-  loading = false,
-  children,
 }: {
   title: string;
+  icon?: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
-  loading?: boolean;
-  children?: ReactNode;
 }) {
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
-      {children}
-      <Pressable
-        onPress={onPress}
-        disabled={loading}
-        accessibilityRole="button"
-        accessibilityState={{ busy: loading }}
-        style={({ pressed }) => [styles.fab, (pressed || loading) && styles.pressed]}
-      >
-        {loading ? (
-          <ActivityIndicator color={colors.onPrimary} />
-        ) : (
-          <Text style={styles.text}>{title}</Text>
-        )}
-      </Pressable>
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+    >
+      <Ionicons name={icon} size={iconSize.md} color={colors.onPrimary} />
+      <Text style={styles.text}>{title}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
+  fab: {
     position: 'absolute',
-    left: spacing.lg,
     right: spacing.lg,
     bottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  fab: {
-    backgroundColor: colors.primary,
-    borderRadius: borderRadius.full,
-    minHeight: layout.fabHeight,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.sm,
+    height: layout.fabHeight,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xl,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
     ...shadows.lg,
   },
   pressed: {
-    opacity: 0.85,
+    backgroundColor: colors.primaryPressed,
   },
   text: {
     ...typography.button,

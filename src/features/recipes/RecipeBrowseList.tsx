@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SectionList, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListCell } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
+import { SearchField } from '@/components/ui/SearchField';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { StockPill } from '@/components/ui/StockPill';
-import { colors, layout, radii, spacing, typography } from '@/constants/theme';
+import { colors, layout, mealColors, spacing } from '@/constants/theme';
+import { recipeTint } from '@/constants/tints';
 import { getRecipeEmoji } from '@/constants/emojis';
 import { mealTypes, type MealType } from '@/constants/categories';
 import { recipeListSubtitle } from '@/features/recipes/classification';
@@ -28,14 +31,10 @@ export function RecipeBrowseList({
   recipes,
   emptyTitle,
   emptyMessage,
-  emptyActionTitle,
-  onEmptyAction,
 }: {
   recipes: Recipe[];
   emptyTitle: string;
   emptyMessage: string;
-  emptyActionTitle?: string;
-  onEmptyAction?: () => void;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -43,7 +42,7 @@ export function RecipeBrowseList({
   const stock = useRecipeStock();
   const { data: lastCooked } = useLastCooked();
 
-  const sections = useMemo(() => {
+  const sections = useMemo((): { title: string; mealType: MealType | null; data: Recipe[] }[] => {
     const mealType = filter && (mealTypes as readonly string[]).includes(filter) ? (filter as MealType) : null;
     let visible = browseRecipes(recipes, search, mealType);
     if (filter === FAVORITES) {
@@ -53,12 +52,16 @@ export function RecipeBrowseList({
       const cooked = visible
         .filter((recipe) => lastCooked?.has(recipe.id))
         .sort((a, b) => (lastCooked?.get(b.id) ?? '').localeCompare(lastCooked?.get(a.id) ?? ''));
-      return cooked.length > 0 ? [{ title: 'Poslednje skuvano prvo', data: cooked }] : [];
+      return cooked.length > 0 ? [{ title: 'Poslednje skuvano prvo', mealType: null, data: cooked }] : [];
     }
     const groups = mealType ? [{ type: mealType, recipes: visible }] : groupRecipesByMealType(visible);
     return groups
       .filter((group) => group.recipes.length > 0)
-      .map((group) => ({ title: group.type as string, data: group.recipes }));
+      .map((group) => ({
+        title: group.type as string,
+        mealType: (mealTypes as readonly string[]).includes(group.type) ? (group.type as MealType) : null,
+        data: group.recipes,
+      }));
   }, [filter, lastCooked, recipes, search]);
 
   if (recipes.length === 0) {
@@ -66,8 +69,6 @@ export function RecipeBrowseList({
       <EmptyState
         title={emptyTitle}
         message={emptyMessage}
-        actionTitle={emptyActionTitle}
-        onAction={onEmptyAction}
         icon="book-outline"
       />
     );
@@ -83,53 +84,47 @@ export function RecipeBrowseList({
 
   return (
     <>
-      <View style={styles.search}>
-        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Traži recept"
-          placeholderTextColor={colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-        />
-      </View>
+      <SearchField value={search} onChangeText={setSearch} placeholder="Traži recept" style={styles.search} />
       <ChipRow items={FILTERS} selected={filter} onSelect={setFilter} allLabel="Sve" />
       {sections.length === 0 ? (
-        <Text style={styles.empty}>
-          {filter === COOKED
-            ? 'Još ništa nije skuvano. Označi obrok kao skuvan u planu.'
-            : filter === FAVORITES
-              ? 'Nema omiljenih recepata. Dodaj srce na receptu.'
-              : 'Nema recepta za ovu pretragu.'}
-        </Text>
+        <EmptyState
+          icon={filter === FAVORITES ? 'heart-outline' : filter === COOKED ? 'restaurant-outline' : 'search-outline'}
+          title={filter === FAVORITES ? 'Nema omiljenih' : filter === COOKED ? 'Još ništa nije skuvano' : 'Nema rezultata'}
+          message={
+            filter === COOKED
+              ? 'Označi obrok kao skuvan u planu.'
+              : filter === FAVORITES
+                ? 'Dodaj srce na receptu.'
+                : 'Nema recepta za ovu pretragu.'
+          }
+        />
       ) : (
         <SectionList
           sections={sections}
           keyExtractor={(item, index) => `${item.id}-${index}`}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled
-          renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
+          showsVerticalScrollIndicator={false}
+          renderSectionHeader={({ section }) => (
+            <SectionTitle inset style={styles.sectionTitle}>
+              {section.title}
+            </SectionTitle>
+          )}
           renderItem={({ item, index, section }) => {
             const recipeStock = stock.get(item.id);
             return (
-              <View
-                style={[
-                  styles.cell,
-                  index === 0 && styles.cellFirst,
-                  index === section.data.length - 1 && styles.cellLast,
-                ]}
-              >
+              <ListCell first={index === 0} last={index === section.data.length - 1}>
                 <ListRow
                   emoji={getRecipeEmoji(item.name, item.emoji)}
-                  title={item.isFavorite ? `${item.name} ♥` : item.name}
+                  tint={section.mealType ? mealColors[section.mealType].soft : recipeTint(item.mealTypes)}
+                  title={item.name}
+                  favorite={item.isFavorite}
                   subtitle={subtitleFor(item)}
                   showNew={isCreatedToday(item.createdAt)}
                   badge={recipeStock && recipeStock.total > 0 ? <StockPill missingCount={recipeStock.missingCount} /> : null}
                   onPress={() => router.push(`/recipes/${item.id}`)}
                 />
-              </View>
+              </ListCell>
             );
           }}
         />
@@ -140,59 +135,13 @@ export function RecipeBrowseList({
 
 const styles = StyleSheet.create({
   search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
-    paddingHorizontal: spacing.md,
-    minHeight: layout.controlHeight,
-    borderRadius: radii.field,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  searchInput: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-    paddingVertical: spacing.sm,
   },
   list: {
     paddingBottom: layout.fabClearance,
   },
   sectionTitle: {
-    ...typography.overline,
-    color: colors.success,
     backgroundColor: colors.background,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  cell: {
-    marginHorizontal: spacing.lg,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceAlt,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  cellFirst: {
-    borderTopColor: colors.border,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
-  },
-  cellLast: {
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: radii.card,
-    borderBottomRightRadius: radii.card,
-  },
-  empty: {
-    ...typography.body,
-    color: colors.textSecondary,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
   },
 });
