@@ -1,29 +1,15 @@
 import { shoppingListRepository, shoppingItemRepository } from '@/services/repositories';
-import { unitBucket } from '@/calculations/engine';
+import { shoppingMatchKey } from './matchKey';
 import { generateUUID } from '@/lib/uuid';
 import { nowISO } from '@/database/repository';
-import { formatDisplayDate } from '@/lib/dates';
 import type { ShoppingItem, ShoppingList } from '@/types';
 import { convertQuantity, type Unit } from '@/constants/units';
 import type { GroceryStoreSection } from '@/constants/categories';
-import type {
-  ShoppingAddConflict,
-  ShoppingAddLine,
-  ShoppingAddPreview,
-  ShoppingConflictMode,
-} from './types';
+import type { ShoppingAddLine } from './types';
 
-export type {
-  ShoppingAddConflict,
-  ShoppingAddLine,
-  ShoppingAddPreview,
-  ShoppingConflictMode,
-};
+export type { ShoppingAddLine };
 
-/** Same ingredient in convertible units (g/kg) is one shopping item. */
-export function shoppingMatchKey(ingredientId: string, unit: Unit): string {
-  return `${ingredientId}:${unitBucket(unit)}`;
-}
+export { shoppingMatchKey };
 
 const itemMatchKey = shoppingMatchKey;
 
@@ -31,14 +17,20 @@ function mergeSourceMealIds(current: string[], incoming: string[]): string[] {
   return Array.from(new Set([...current, ...incoming]));
 }
 
-export async function ensureShoppingList(weekStart: string): Promise<ShoppingList> {
-  const existing = await shoppingListRepository.findManyWhere('week_start = ?', [weekStart]);
-  if (existing.length > 0) return existing[0];
-
+/**
+ * The family's one list. It belongs to no week, so unbought items never get left behind.
+ * Two phones may each create one while offline; the oldest wins and the screen shows
+ * items of every list.
+ */
+export async function ensureMainShoppingList(): Promise<ShoppingList> {
+  const existing = await shoppingListRepository.findManyWhere('week_start IS NULL', []);
+  if (existing.length > 0) {
+    return [...existing].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
+  }
   const list: ShoppingList = {
     id: generateUUID(),
-    weekStart,
-    name: `Lista za ${formatDisplayDate(weekStart)}`,
+    weekStart: null,
+    name: 'Lista',
     createdAt: nowISO(),
     updatedAt: nowISO(),
   };
@@ -72,39 +64,14 @@ export async function addManualShoppingItem(
   return item;
 }
 
-export async function previewAddToShopping(
-  weekStart: string,
-  lines: ShoppingAddLine[]
-): Promise<ShoppingAddPreview> {
-  const list = await ensureShoppingList(weekStart);
-  const existingItems = await shoppingItemRepository.findManyWhere('shopping_list_id = ?', [list.id]);
-  const existingByKey = new Map<string, ShoppingItem>();
-  for (const item of existingItems) {
-    if (!item.ingredientId) continue;
-    const key = itemMatchKey(item.ingredientId, item.unit);
-    if (!existingByKey.has(key)) existingByKey.set(key, item);
-  }
-
-  const newLines: ShoppingAddLine[] = [];
-  const conflicts: ShoppingAddConflict[] = [];
-  for (const line of lines) {
-    const existing = existingByKey.get(itemMatchKey(line.ingredientId, line.unit));
-    if (existing) {
-      conflicts.push({ line, existing });
-    } else {
-      newLines.push(line);
-    }
-  }
-
-  return { list, newLines, conflicts };
-}
-
+/** Adds lines to the list; the same ingredient in convertible units is summed, never repeated. */
 export async function applyAddToShopping(
   listId: string,
-  lines: ShoppingAddLine[],
-  conflictMode: ShoppingConflictMode
+  lines: ShoppingAddLine[]
 ): Promise<void> {
-  const existingItems = await shoppingItemRepository.findManyWhere('shopping_list_id = ?', [listId]);
+  // Any list: items left from older weekly lists are still on the one list people see.
+  // Not the cart: raising an amount someone already picked up would go unnoticed.
+  const existingItems = await shoppingItemRepository.findManyWhere('is_checked = ?', [0]);
   const existingByKey = new Map<string, ShoppingItem>();
   for (const item of existingItems) {
     if (!item.ingredientId) continue;
@@ -116,12 +83,13 @@ export async function applyAddToShopping(
   for (const line of lines) {
     const key = itemMatchKey(line.ingredientId, line.unit);
     const existing = existingByKey.get(key);
-    if (existing && conflictMode === 'merge') {
+    if (existing) {
       const updated: ShoppingItem = {
         ...existing,
         quantity:
           existing.quantity + (convertQuantity(line.quantity, line.unit, existing.unit) ?? line.quantity),
         sourceMealIds: mergeSourceMealIds(existing.sourceMealIds, line.sourceMealIds),
+        notes: null,
         updatedAt: now,
       };
       await shoppingItemRepository.update(updated);
@@ -140,14 +108,12 @@ export async function applyAddToShopping(
       isChecked: false,
       isManual: false,
       sourceMealIds: line.sourceMealIds,
-      notes: null,
+      notes: line.note ?? null,
       createdAt: now,
       updatedAt: now,
     };
     await shoppingItemRepository.insert(shoppingItem);
-    if (!existing) {
-      existingByKey.set(key, shoppingItem);
-    }
+    existingByKey.set(key, shoppingItem);
   }
 }
 
@@ -164,6 +130,7 @@ export async function updateShoppingItemDetails(
     ...item,
     quantity,
     unit,
+    notes: null,
     updatedAt: nowISO(),
   };
   await shoppingItemRepository.update(updated);

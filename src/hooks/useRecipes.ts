@@ -1,4 +1,8 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { recipeStock, type RecipeStock } from '@/features/planner/suggestMeals';
+import { useIngredients } from './useIngredients';
+import { usePantryItems } from './usePantryItems';
 import { queryKeys } from './queryKeys';
 import {
   recipeRepository,
@@ -92,3 +96,18 @@ export function useAllRecipeIngredients() {
 }
 
 export type { RecipeIngredient };
+
+/** recipeId -> what the kitchen covers, for "Sve imaš" / "Fali 2" labels. */
+export function useRecipeStock() {
+  const { data: recipes } = useRecipes();
+  const { data: recipeIngredients } = useAllRecipeIngredients();
+  const { data: ingredients } = useIngredients();
+  const { data: pantryItems } = usePantryItems();
+  return useMemo(() => {
+    const map = new Map<string, RecipeStock>();
+    if (!recipes || !recipeIngredients || !ingredients || !pantryItems) return map;
+    const data = { recipeIngredients, ingredients, pantryItems };
+    for (const recipe of recipes) map.set(recipe.id, recipeStock(recipe, data));
+    return map;
+  }, [recipes, recipeIngredients, ingredients, pantryItems]);
+}

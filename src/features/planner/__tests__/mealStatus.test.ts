@@ -6,7 +6,7 @@ describe('mealSurface', () => {
     expect(mealSurface(true)).toBe('#EEF2E8');
   });
 
-  it('uses cream paper for uncooked meals', () => {
-    expect(mealSurface(false)).toBe('#FFFBF6');
+  it('uses white cards for uncooked meals', () => {
+    expect(mealSurface(false)).toBe('#FFFFFF');
   });
 });

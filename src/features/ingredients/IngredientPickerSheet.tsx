@@ -1,34 +1,42 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, Text } from 'react-native';
 import { AppSheet } from '@/components/ui/AppSheet';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
+import { ListGroup } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
-import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+import { SearchField } from '@/components/ui/SearchField';
+import { colors, spacing, typography } from '@/constants/theme';
+import { categoryTint } from '@/constants/tints';
 import { getIngredientEmoji } from '@/constants/emojis';
 import { displayIngredientName, ingredientMatchesSearch } from '@/lib/ingredientNames';
 import type { Ingredient } from '@/types';
 
+/** Search, pick an ingredient, confirm. Used for linking in recipes and merging in the kitchen. */
 export function IngredientPickerSheet({
   visible,
   onClose,
   ingredients,
   excludeIds = [],
-  absorbName,
+  title,
+  subtitle,
+  confirmLabel,
+  confirmMessage,
   onConfirm,
 }: {
   visible: boolean;
   onClose: () => void;
   ingredients: Ingredient[];
   excludeIds?: string[];
-  absorbName: string;
-  onConfirm: (keep: Ingredient) => void;
+  title: string;
+  subtitle: string;
+  confirmLabel: string;
+  confirmMessage: (pickedName: string) => string;
+  onConfirm: (picked: Ingredient) => void;
 }) {
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState<Ingredient | null>(null);
 
   const excluded = useMemo(() => new Set(excludeIds.filter(Boolean)), [excludeIds]);
-  const absorbLabel = displayIngredientName(absorbName);
 
   const options = useMemo(() => {
     return ingredients
@@ -47,104 +55,54 @@ export function IngredientPickerSheet({
     onClose();
   };
 
-  const keepName = pending ? displayIngredientName(pending.name) : '';
-
   return (
-    <>
-      <AppSheet
-        visible={visible && pending === null}
-        onClose={close}
-        title="Poveži namirnice"
-        subtitle="Izaberi namirnicu koja ostaje. Ova iz recepta će nestati."
-        icon="git-merge-outline"
-        scrollable={false}
-      >
-        <View style={styles.search}>
-          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Traži namirnicu..."
-            placeholderTextColor={colors.textMuted}
-            style={styles.searchInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-          />
-        </View>
-        {options.length === 0 ? (
-          <Text style={styles.empty}>Nema namirnice za ovu pretragu.</Text>
-        ) : (
-          <ScrollView
-            style={styles.list}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {options.map((other) => {
-              const otherName = displayIngredientName(other.name);
-              return (
-                <View key={other.id} style={styles.row}>
-                  <ListRow
-                    emoji={getIngredientEmoji(otherName, other.category, other.emoji, other.emojiSource)}
-                    title={otherName}
-                    subtitle={other.category}
-                    onPress={() => setPending(other)}
-                    plain
-                  />
-                </View>
-              );
-            })}
-          </ScrollView>
-        )}
-      </AppSheet>
+    <AppSheet
+      visible={visible}
+      onClose={close}
+      title={title}
+      subtitle={subtitle}
+      icon="git-merge-outline"
+      header={<SearchField value={search} onChangeText={setSearch} placeholder="Traži namirnicu" />}
+    >
+      {options.length === 0 ? (
+        <Text style={styles.empty}>Nema namirnice za ovu pretragu.</Text>
+      ) : (
+        <ListGroup>
+          {options.map((other) => {
+            const otherName = displayIngredientName(other.name);
+            return (
+              <ListRow
+                key={other.id}
+                emoji={getIngredientEmoji(otherName, other.category, other.emoji, other.emojiSource)}
+                tint={categoryTint(other.category)}
+                title={otherName}
+                subtitle={other.category}
+                onPress={() => setPending(other)}
+              />
+            );
+          })}
+        </ListGroup>
+      )}
+      {/* Inside the picker, so one window never has to close for the other to open. */}
       <ConfirmSheet
         visible={pending !== null}
-        title="Poveži namirnice"
-        message={`${absorbLabel} nestaje. Recepti će koristiti ${keepName}.`}
-        confirmLabel="Poveži"
+        title={title}
+        message={pending ? confirmMessage(displayIngredientName(pending.name)) : ''}
+        confirmLabel={confirmLabel}
         variant="warning"
         onConfirm={() => {
           if (!pending) return;
-          const keep = pending;
-          setPending(null);
-          setSearch('');
-          onClose();
-          onConfirm(keep);
+          const picked = pending;
+          close();
+          onConfirm(picked);
         }}
         onCancel={() => setPending(null)}
       />
-    </>
+    </AppSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.sheetField,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    minHeight: 48,
-    marginBottom: spacing.sm,
-  },
-  searchInput: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-    paddingVertical: spacing.sm,
-  },
-  list: {
-    maxHeight: 360,
-  },
-  row: {
-    borderRadius: borderRadius.md,
-    overflow: 'hidden',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
   empty: {
     ...typography.body,
     color: colors.textSecondary,

@@ -1,18 +1,19 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/constants/theme';
+import { colors, layout } from '@/constants/theme';
 import { getSaltShakerContents } from '@/constants/emojis';
 import { SaltShakerIcon } from '@/components/ui/SaltShakerIcon';
 
+/** Emoji on a soft rounded tile. The tint says what it is: category or meal of the day. */
 export function EmojiBadge({
   emoji,
-  size = 44,
+  size = layout.listEmoji,
   name,
-  shape = 'circle',
+  tint = colors.surfaceAlt,
 }: {
   emoji: string;
   size?: number;
   name?: string;
-  shape?: 'circle' | 'rounded';
+  tint?: string;
 }) {
   const shaker = emoji === '🧂' && name ? getSaltShakerContents(name) : null;
 
@@ -20,17 +21,13 @@ export function EmojiBadge({
     <View
       style={[
         styles.badge,
-        {
-          width: size,
-          height: size,
-          borderRadius: shape === 'rounded' ? Math.max(12, size * 0.22) : size / 2,
-        },
+        { width: size, height: size, borderRadius: Math.round(size * 0.3), backgroundColor: tint },
       ]}
     >
       {shaker ? (
         <SaltShakerIcon size={size} contents={shaker} />
       ) : (
-        <Text style={{ fontSize: size * 0.48 }}>{emoji}</Text>
+        <Text style={{ fontSize: Math.round(size * 0.52), lineHeight: Math.round(size * 0.68) }}>{emoji}</Text>
       )}
     </View>
   );
@@ -38,7 +35,6 @@ export function EmojiBadge({
 
 const styles = StyleSheet.create({
   badge: {
-    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },

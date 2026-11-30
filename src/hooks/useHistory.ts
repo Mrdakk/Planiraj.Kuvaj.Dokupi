@@ -15,3 +15,20 @@ export function useCookedMealHistory() {
     },
   });
 }
+
+/** recipeId -> date it was last cooked (ISO), for the "Skuvano" filter. */
+export function useLastCooked() {
+  return useQuery({
+    queryKey: [...queryKeys.history, 'last-cooked'],
+    queryFn: async () => {
+      const meals = await mealRepository.findAll();
+      const last = new Map<string, string>();
+      for (const meal of meals) {
+        if (!meal.isCooked || !meal.recipeId) continue;
+        const previous = last.get(meal.recipeId);
+        if (!previous || meal.date > previous) last.set(meal.recipeId, meal.date);
+      }
+      return last;
+    },
+  });
+}

@@ -1,40 +1,62 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, typography, spacing, hit, layout } from '@/constants/theme';
-import { recipeDeletionImpact } from '@/features/recipes/deleteRecipe';
-import { useRecipe, useDeleteRecipe, useToggleFavorite } from '@/hooks/useRecipes';
-import { useIngredients } from '@/hooks/useIngredients';
+import { ActionMenuSheet } from '@/components/ui/ActionMenuSheet';
+import { BottomBar } from '@/components/ui/BottomBar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { EmojiBadge } from '@/components/ui/EmojiBadge';
-import { formatAmount } from '@/lib/formatQuantity';
+import { HeroHeader, type HeroFact } from '@/components/ui/HeroHeader';
+import { IconButton } from '@/components/ui/IconButton';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { SkeletonList } from '@/components/ui/SkeletonList';
+import { StepList } from '@/components/ui/StepList';
+import { getRecipeEmoji } from '@/constants/emojis';
+import { colors, layout, spacing, typography } from '@/constants/theme';
+import { recipeTint } from '@/constants/tints';
+import { IngredientStockList, useIngredientStock } from '@/features/cooking/IngredientStockList';
+import { AddToPlanSheet } from '@/features/planner/AddToPlanSheet';
+import { recipeDeletionImpact } from '@/features/recipes/deleteRecipe';
+import { useIngredients } from '@/hooks/useIngredients';
+import { useDeleteRecipe, useRecipe, useRecipeStock, useToggleFavorite } from '@/hooks/useRecipes';
 import { formatServings } from '@/lib/formatServings';
 import { displayIngredientName } from '@/lib/ingredientNames';
-import { getRecipeEmoji, getIngredientEmoji } from '@/constants/emojis';
-import { useIngredientEmojiEditor } from '@/features/ingredients/IngredientEmojiSheet';
-import { isCreatedToday } from '@/lib/dates';
-import { NewBadge } from '@/components/ui/NewBadge';
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { data: recipe, isLoading } = useRecipe(id);
   const { data: ingredients } = useIngredients();
+  const { data: stock } = useIngredientStock(id, recipe?.baseServings ?? 1, recipe?.baseServings ?? 1);
+  const stockSummary = useRecipeStock().get(id);
   const deleteRecipe = useDeleteRecipe();
   const toggleFavorite = useToggleFavorite();
-
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [deletePrompt, setDeletePrompt] = useState<
     { kind: 'confirm'; message: string } | { kind: 'error'; message: string } | null
   >(null);
-  const { editIngredientEmoji, ingredientEmojiSheet } = useIngredientEmojiEditor();
 
-  const ingredientMap = new Map(ingredients?.map((i) => [i.id, i]) ?? []);
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <SkeletonList rows={4} />
+      </SafeAreaView>
+    );
+  }
 
-  const handleDelete = async () => {
+  if (!recipe) {
+    return (
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <EmptyState title="Recept nije pronađen" message="Možda je obrisan." actionTitle="Nazad" onAction={() => router.back()} />
+      </SafeAreaView>
+    );
+  }
+
+  const askDelete = async () => {
     const impact = await recipeDeletionImpact(id);
     if (impact.upcoming > 0) {
       setDeletePrompt({
@@ -55,40 +77,34 @@ export default function RecipeDetailScreen() {
     });
   };
 
-  const confirmDeleteRecipe = () => {
+  const confirmDelete = () =>
     deleteRecipe.mutate(id, {
       onSuccess: () => {
         setDeletePrompt(null);
         router.back();
       },
       onError: (err) =>
-        setDeletePrompt({
-          kind: 'error',
-          message: err instanceof Error ? err.message : 'Pokušaj ponovo.',
-        }),
+        setDeletePrompt({ kind: 'error', message: err instanceof Error ? err.message : 'Pokušaj ponovo.' }),
     });
-  };
 
-  if (isLoading) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <Text style={styles.subtitle}>Učitavanje...</Text>
-      </SafeAreaView>
-    );
-  }
+  const facts: HeroFact[] = [
+    ...(recipe.prepTimeMinutes ? [{ icon: 'time-outline' as const, label: `${recipe.prepTimeMinutes} min` }] : []),
+    { icon: 'people-outline', label: formatServings(recipe.baseServings) },
+    ...(recipe.mealTypes.length > 0
+      ? [{ icon: 'calendar-outline' as const, label: recipe.mealTypes.join(', ') }]
+      : []),
+    ...(recipe.dishType ? [{ icon: 'restaurant-outline' as const, label: recipe.dishType }] : []),
+  ];
 
-  if (!recipe) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <EmptyState
-          title="Recept nije pronađen"
-          message="Možda je obrisan."
-          actionTitle="Nazad"
-          onAction={() => router.back()}
-        />
-      </SafeAreaView>
-    );
-  }
+  const lines = recipe.ingredients.map((item) => ({
+    id: item.id,
+    ingredientId: item.ingredientId,
+    name: item.ingredientName || ingredients?.find((row) => row.id === item.ingredientId)?.name || '',
+    quantity: item.quantity,
+    unit: item.unit,
+    notes: item.notes,
+    optional: item.optional,
+  }));
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -97,127 +113,79 @@ export default function RecipeDetailScreen() {
           title: recipe.name,
           headerTitle: '',
           headerRight: () => (
-            <Pressable
-              onPress={() => router.push(`/recipes/edit/${recipe.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel="Uredi recept"
-              hitSlop={hit.slop}
-              style={styles.headerAction}
-            >
-              <Text style={styles.editText}>Uredi</Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              <IconButton
+                icon={recipe.isFavorite ? 'heart' : 'heart-outline'}
+                label={recipe.isFavorite ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene'}
+                color={colors.primary}
+                onPress={() => toggleFavorite.mutate(recipe)}
+              />
+              <IconButton icon="ellipsis-horizontal" label="Još radnji" onPress={() => setMenuOpen(true)} />
+            </View>
           ),
         }}
       />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <HeroHeader
+          emoji={getRecipeEmoji(recipe.name, recipe.emoji)}
+          tint={recipeTint(recipe.mealTypes)}
+          title={recipe.name}
+          subtitle={recipe.description ?? undefined}
+          facts={facts}
+        />
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.headerRow}>
-          <EmojiBadge emoji={getRecipeEmoji(recipe.name, recipe.emoji)} size={72} />
-          <View style={styles.headerText}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.title}>{recipe.name}</Text>
-              {isCreatedToday(recipe.createdAt) ? <NewBadge /> : null}
-            </View>
-            <Pressable
-              onPress={() => toggleFavorite.mutate(recipe)}
-              accessibilityRole="button"
-              accessibilityLabel={recipe.isFavorite ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene'}
-              hitSlop={hit.slop}
-              style={styles.favoriteButton}
-            >
-              <Text style={styles.favoriteText}>
-                {recipe.isFavorite ? '❤️' : '🤍'}
+        {stockSummary && stockSummary.total > 0 ? (
+          <Card style={styles.have}>
+            <Text style={styles.haveTitle}>
+              {stockSummary.missingCount === 0
+                ? 'Imaš sve sastojke'
+                : `Imaš ${stockSummary.total - stockSummary.missingCount} od ${stockSummary.total} sastojaka`}
+            </Text>
+            {stockSummary.missingCount > 0 ? (
+              <Text style={styles.haveText}>
+                Fali: {stockSummary.missingNames.map((name) => displayIngredientName(name).toLowerCase()).join(', ')}
               </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {recipe.dishType ? <Text style={styles.meta}>{recipe.dishType}</Text> : null}
-        {recipe.mealTypes.length > 0 ? (
-          <Text style={styles.meta}>{recipe.mealTypes.join(' · ')}</Text>
+            ) : null}
+            <ProgressBar
+              tone="success"
+              value={(stockSummary.total - stockSummary.missingCount) / stockSummary.total}
+              style={styles.haveBar}
+            />
+          </Card>
         ) : null}
-        <Text style={styles.meta}>{formatServings(recipe.baseServings)}</Text>
-        {recipe.prepTimeMinutes && (
-          <Text style={styles.meta}>Vreme pripreme: {recipe.prepTimeMinutes} min</Text>
-        )}
 
-        {recipe.description && (
-          <Text style={styles.description}>{recipe.description}</Text>
-        )}
+        {lines.length > 0 ? <IngredientStockList lines={lines} stock={stock} ingredients={ingredients ?? []} /> : null}
 
-        <Text style={styles.sectionTitle}>Sastojci</Text>
-        {recipe.ingredients.map((item) => {
-          const ingredient = ingredientMap.get(item.ingredientId);
-          const name = displayIngredientName(item.ingredientName || ingredient?.name || '');
-          return (
-            <Card key={item.id} tone="bone" style={styles.ingredientCard}>
-              <View style={styles.ingredientRow}>
-                <Pressable
-                  onPress={() => ingredient && editIngredientEmoji(ingredient)}
-                  disabled={!ingredient}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Promeni ikonicu za ${name}`}
-                >
-                  <EmojiBadge
-                    emoji={getIngredientEmoji(
-                      name,
-                      ingredient?.category,
-                      ingredient?.emoji,
-                      ingredient?.emojiSource
-                    )}
-                    size={36}
-                    name={name}
-                  />
-                </Pressable>
-                <View style={styles.ingredientBody}>
-                  <Text style={styles.ingredientName}>
-                    {name || 'Sastojak'}
-                  </Text>
-                  <Text style={styles.ingredientQuantity}>
-                    {formatAmount(item.quantity, item.unit)}
-                  </Text>
-                  {item.notes && <Text style={styles.note}>{item.notes}</Text>}
-                </View>
-              </View>
+        {recipe.steps.length > 0 ? (
+          <View>
+            <SectionTitle>Koraci</SectionTitle>
+            <StepList steps={recipe.steps} />
+          </View>
+        ) : null}
+        {recipe.notes ? (
+          <View>
+            <SectionTitle>Napomena</SectionTitle>
+            <Card>
+              <Text style={styles.body}>{recipe.notes}</Text>
             </Card>
-          );
-        })}
-
-        {recipe.steps.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Koraci pripreme</Text>
-            <Card tone="bone">
-              {recipe.steps.map((step, index) => (
-                <View key={index} style={styles.stepRow}>
-                  <Text style={styles.stepNumber}>{index + 1}.</Text>
-                  <Text style={styles.stepText}>{step}</Text>
-                </View>
-              ))}
-            </Card>
-          </>
-        )}
-
-        {recipe.notes && (
-          <>
-            <Text style={styles.sectionTitle}>Napomena</Text>
-            <Text style={styles.description}>{recipe.notes}</Text>
-          </>
-        )}
-
-        <View style={styles.actions}>
-          <Button
-            title="Dodaj u plan"
-            onPress={() => router.push(`/recipes/add-to-plan/${recipe.id}`)}
-            variant="secondary"
-          />
-          <Button
-            title="Obriši recept"
-            onPress={handleDelete}
-            variant="danger"
-          />
-        </View>
+          </View>
+        ) : null}
       </ScrollView>
-      {ingredientEmojiSheet}
+
+      <BottomBar>
+        <Button title="Dodaj u plan" icon="calendar-outline" onPress={() => setPlanOpen(true)} style={styles.main} />
+      </BottomBar>
+
+      <ActionMenuSheet
+        visible={menuOpen}
+        title={recipe.name}
+        onClose={() => setMenuOpen(false)}
+        actions={[
+          { label: 'Uredi recept', icon: 'create-outline', onPress: () => router.push(`/recipes/edit/${recipe.id}`) },
+          { label: 'Obriši recept', icon: 'trash-outline', onPress: () => void askDelete(), destructive: true },
+        ]}
+      />
+      <AddToPlanSheet recipe={planOpen ? recipe : null} onClose={() => setPlanOpen(false)} />
       <ConfirmSheet
         visible={deletePrompt?.kind === 'confirm'}
         title="Obriši recept"
@@ -225,7 +193,7 @@ export default function RecipeDetailScreen() {
         confirmLabel="Obriši"
         variant="danger"
         loading={deleteRecipe.isPending}
-        onConfirm={confirmDeleteRecipe}
+        onConfirm={confirmDelete}
         onCancel={() => setDeletePrompt(null)}
       />
       <ConfirmSheet
@@ -247,114 +215,35 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   content: {
     padding: spacing.lg,
-    paddingBottom: spacing.xxxl,
+    paddingTop: spacing.sm,
+    paddingBottom: layout.actionBarClearance,
+    gap: spacing.xl,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  headerText: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  titleBlock: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  title: {
-    ...typography.h1,
-    color: colors.text,
-  },
-  favoriteButton: {
-    minWidth: hit.min,
-    minHeight: hit.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  favoriteText: {
-    ...typography.h1,
-    fontFamily: undefined,
-  },
-  headerAction: {
-    minHeight: hit.min,
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  editText: {
-    ...typography.body,
-    color: colors.primary,
-  },
-  meta: {
+  body: {
     ...typography.body,
     color: colors.textSecondary,
-    marginTop: spacing.xs,
   },
-  description: {
-    ...typography.body,
-    color: colors.text,
-    marginTop: spacing.md,
+  have: {
+    gap: spacing.xs,
   },
-  sectionTitle: {
-    ...typography.h2,
-    color: colors.text,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  ingredientCard: {
-    marginBottom: spacing.md,
-  },
-  ingredientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  ingredientBody: {
-    flex: 1,
-  },
-  ingredientName: {
+  haveTitle: {
     ...typography.h3,
-    color: colors.textOnLight,
+    color: colors.text,
   },
-  ingredientQuantity: {
-    ...typography.body,
-    color: colors.textOnLightMuted,
-    marginTop: spacing.xs,
-  },
-  note: {
+  haveText: {
     ...typography.bodySmall,
-    color: colors.textOnLightMuted,
-    marginTop: spacing.xs,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    marginBottom: spacing.md,
-  },
-  stepNumber: {
-    ...typography.body,
-    color: colors.primary,
-    width: layout.stepIndexWidth,
-  },
-  stepText: {
-    ...typography.body,
-    color: colors.textOnLight,
-    flex: 1,
-  },
-  actions: {
-    marginTop: spacing.xl,
-    gap: spacing.md,
-  },
-  subtitle: {
-    ...typography.body,
     color: colors.textSecondary,
-    padding: spacing.lg,
+  },
+  haveBar: {
+    marginTop: spacing.sm,
+  },
+  main: {
+    flex: 1,
   },
 });

@@ -12,6 +12,9 @@ const columns = [
   'track_presence',
   'created_at',
   'updated_at',
+  'package_size',
+  'package_unit',
+  'piece_grams',
   'sync_status',
 ];
 
@@ -31,6 +34,9 @@ const mapper = {
       trackPresence: readTrackPresence(row.track_presence),
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
+      packageSize: row.package_size == null ? null : Number(row.package_size),
+      packageUnit: row.package_unit ? (String(row.package_unit) as Ingredient['packageUnit']) : null,
+      pieceGrams: row.piece_grams == null ? null : Number(row.piece_grams),
     };
   },
   toRow(entity: Ingredient): Record<string, unknown> {
@@ -44,6 +50,9 @@ const mapper = {
       track_presence: entity.trackPresence ? 1 : 0,
       created_at: entity.createdAt,
       updated_at: entity.updatedAt,
+      package_size: entity.packageSize ?? null,
+      package_unit: entity.packageUnit ?? null,
+      piece_grams: entity.pieceGrams ?? null,
       sync_status: 'pending' as SyncStatus,
     };
   },

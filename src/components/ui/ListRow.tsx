@@ -1,125 +1,140 @@
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, hit, layout, spacing, typography } from '@/constants/theme';
+import { colors, hit, iconSize, layout, radii, spacing, typography } from '@/constants/theme';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { NewBadge } from '@/components/ui/NewBadge';
+import { sentenceCase } from '@/lib/sentenceCase';
 import type { ReactNode } from 'react';
 
 interface ListRowProps {
   emoji: string;
+  /** Background of the emoji tile. */
+  tint?: string;
   title: string;
   subtitle?: string;
+  /** "warning" for what needs attention soon, e.g. an expiry date. */
+  subtitleTone?: 'muted' | 'warning';
   trailing?: string;
   trailingColor?: string;
   trailingNode?: ReactNode;
-  dayLabel?: string;
-  dateLabel?: string | number;
+  /** Non-interactive label at the end of the row, e.g. "Fali 2". */
+  badge?: ReactNode;
+  /** Makes the trailing amount its own tap target (e.g. open a quantity sheet). */
+  onTrailingPress?: () => void;
   checked?: boolean;
+  /**
+   * Shows a checkbox. With a checkbox the whole row toggles it, so a shopper can't miss;
+   * `onPress` then becomes the long press.
+   */
   showCheck?: boolean;
   onPress?: () => void;
-  onEmojiPress?: () => void;
+  onLongPress?: () => void;
   onToggleCheck?: () => void;
   showNew?: boolean;
-  highlighted?: boolean;
-  emptyStock?: boolean;
+  favorite?: boolean;
+  /** The current choice in a picker. */
+  selected?: boolean;
+  /** Greyed out: the item is out of stock. Red is reserved for real problems. */
+  muted?: boolean;
   plain?: boolean;
+  accessibilityHint?: string;
 }
 
+/**
+ * One list row. The emoji is decoration only: it never takes taps, so a tap meant
+ * for the checkbox can't open the emoji picker. Emojis are changed on the item's own screen.
+ */
 export function ListRow({
   emoji,
+  tint,
   title,
   subtitle,
+  subtitleTone = 'muted',
   trailing,
   trailingColor = colors.textSecondary,
   trailingNode,
-  dayLabel,
-  dateLabel,
+  badge,
+  onTrailingPress,
   checked,
   showCheck,
   onPress,
-  onEmojiPress,
+  onLongPress,
   onToggleCheck,
   showNew = false,
-  highlighted = false,
-  emptyStock = false,
+  favorite = false,
+  selected = false,
+  muted = false,
   plain = false,
+  accessibilityHint,
 }: ListRowProps) {
-  return (
+  const rowPress = showCheck ? onToggleCheck : onPress;
+  const rowLongPress = showCheck ? (onLongPress ?? onPress) : onLongPress;
+  const pressable = !!rowPress || !!rowLongPress;
+
+  // Controls at the end sit beside the row's own touch area, never inside it, so screen
+  // readers reach both.
+  const control = trailingNode ? (
+    trailingNode
+  ) : trailing && onTrailingPress ? (
     <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      style={({ pressed }) => [
-        styles.row,
-        plain ? styles.plain : null,
-        highlighted ? styles.highlighted : null,
-        emptyStock ? styles.emptyStock : null,
-        pressed && onPress ? styles.pressed : null,
-      ]}
+      onPress={onTrailingPress}
+      hitSlop={hit.slop}
+      accessibilityRole="button"
+      accessibilityLabel={`Promeni količinu: ${title}, ${trailing}`}
+      style={({ pressed }) => [styles.amount, pressed && styles.amountPressed]}
     >
-      {dayLabel != null ? (
-        <View style={styles.dayCol}>
-          <Text style={styles.dayText}>{dayLabel}</Text>
-          {dateLabel != null ? <Text style={styles.dateText}>{dateLabel}</Text> : null}
-        </View>
-      ) : null}
-
-      {showCheck ? (
-        <Pressable
-          onPress={(event: GestureResponderEvent) => {
-            event.stopPropagation();
-            onToggleCheck?.();
-          }}
-          style={styles.check}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: !!checked }}
-          accessibilityLabel={title}
-        >
-          <Ionicons
-            name={checked ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={checked ? colors.primary : colors.textMuted}
-          />
-        </Pressable>
-      ) : null}
-
-      {onEmojiPress ? (
-        <Pressable
-          onPress={(event: GestureResponderEvent) => {
-            event.stopPropagation();
-            onEmojiPress();
-          }}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={`Promeni ikonicu za ${title}`}
-        >
-          <EmojiBadge emoji={emoji} size={44} name={title} />
-        </Pressable>
-      ) : (
-        <EmojiBadge emoji={emoji} size={44} name={title} />
-      )}
-
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, checked && styles.checked]} numberOfLines={1}>
-            {title}
-          </Text>
-          {showNew ? <NewBadge /> : null}
-        </View>
-        {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-
-      {trailingNode ? (
-        <Pressable onPress={(event: GestureResponderEvent) => event.stopPropagation()}>
-          {trailingNode}
-        </Pressable>
-      ) : trailing ? (
-        <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
-      ) : null}
+      <Text style={[styles.amountText, { color: trailingColor }]}>{trailing}</Text>
     </Pressable>
+  ) : null;
+
+  return (
+    <View style={[styles.row, plain && styles.plain, selected && styles.selected]}>
+      <Pressable
+        onPress={rowPress}
+        onLongPress={rowLongPress}
+        disabled={!pressable}
+        accessibilityRole={showCheck ? 'checkbox' : rowPress ? 'button' : undefined}
+        accessibilityState={showCheck ? { checked: !!checked } : selected ? { selected } : undefined}
+        accessibilityLabel={showCheck ? title : undefined}
+        accessibilityHint={accessibilityHint}
+        style={({ pressed }) => [styles.main, pressed && pressable ? styles.pressed : null]}
+      >
+        {showCheck ? <CheckMark checked={!!checked} /> : null}
+
+        <View style={muted || checked ? styles.faded : null}>
+          <EmojiBadge emoji={emoji} name={title} tint={tint} />
+        </View>
+
+        <View style={styles.body}>
+          <View style={styles.titleRow}>
+            <Text
+              style={[styles.title, muted && styles.mutedTitle, checked && styles.checked]}
+              numberOfLines={1}
+            >
+              {sentenceCase(title)}
+            </Text>
+            {favorite ? (
+              <Ionicons name="heart" size={14} color={colors.primary} accessibilityLabel="Omiljeni" />
+            ) : null}
+            {showNew ? <NewBadge /> : null}
+          </View>
+          {subtitle ? (
+            <Text style={[styles.subtitle, subtitleTone === 'warning' && styles.warning]} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+
+        {badge}
+
+        {!control && trailing ? (
+          <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
+        ) : null}
+        {selected ? <Ionicons name="checkmark" size={iconSize.md} color={colors.primary} /> : null}
+      </Pressable>
+      {control ? <View style={styles.control}>{control}</View> : null}
+    </View>
   );
 }
 
@@ -128,45 +143,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    gap: spacing.md,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  highlighted: {
-    backgroundColor: colors.primarySoft,
   },
   plain: {
     backgroundColor: 'transparent',
   },
-  emptyStock: {
-    backgroundColor: colors.dangerSoft,
+  selected: {
+    backgroundColor: colors.primarySoft,
   },
-  dayCol: {
-    width: layout.dayColumnWidth,
-    alignItems: 'flex-start',
+  control: {
+    paddingRight: spacing.md,
   },
-  dayText: {
-    ...typography.caption,
-    color: colors.textMuted,
-    letterSpacing: 0.4,
-  },
-  dateText: {
-    ...typography.caption,
-    color: colors.text,
-    fontWeight: '700',
-    marginTop: spacing.xxs,
-  },
-  check: {
-    width: hit.min,
-    height: hit.min,
+  main: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: -spacing.sm,
-    marginLeft: -spacing.sm,
-    marginRight: -spacing.md,
+    minHeight: layout.rowHeight,
+    paddingVertical: spacing.sm + spacing.xxs,
+    paddingHorizontal: spacing.md,
+    gap: spacing.md,
+  },
+  pressed: {
+    backgroundColor: colors.surfacePressed,
+  },
+  faded: {
+    opacity: 0.5,
   },
   body: {
     flex: 1,
@@ -175,28 +176,42 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + spacing.xxs,
   },
   title: {
-    ...typography.body,
+    ...typography.bodyStrong,
     color: colors.text,
-    fontWeight: '600',
-    flex: 1,
+    flexShrink: 1,
     minWidth: 0,
+  },
+  mutedTitle: {
+    color: colors.textMuted,
   },
   checked: {
     textDecorationLine: 'line-through',
     color: colors.textMuted,
-    fontWeight: '400',
   },
   subtitle: {
     ...typography.caption,
     color: colors.textMuted,
-    marginTop: spacing.xxs,
+  },
+  warning: {
+    color: colors.warningStrong,
+  },
+  amount: {
+    minHeight: hit.min - spacing.sm,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+  },
+  amountPressed: {
+    backgroundColor: colors.track,
+  },
+  amountText: {
+    ...typography.bodySmallStrong,
   },
   trailing: {
-    ...typography.bodySmall,
-    fontWeight: '600',
-    marginLeft: spacing.sm,
+    ...typography.bodySmallStrong,
   },
 });

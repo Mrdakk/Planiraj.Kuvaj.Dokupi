@@ -5,6 +5,7 @@ import {
 } from '@/services/repositories';
 import { convertQuantity, type Unit } from '@/constants/units';
 import { nowISO } from '@/database/repository';
+import { generateUUID } from '@/lib/uuid';
 import { ensurePantryPresence } from '@/features/pantry/ensure';
 import { presenceQuantity, tracksPresence } from '@/features/pantry/presence';
 import { resolveOrCreateIngredient } from '@/features/recipes/service';
@@ -50,4 +51,31 @@ export async function purchaseCheckedItems(items: ShoppingItem[]): Promise<void>
     }
     await shoppingItemRepository.delete(item.id);
   }
+}
+
+/**
+ * Buys the checked items and returns an undo that puts them back on the list and
+ * restores the kitchen rows they changed. Undo is meant for the next few seconds.
+ */
+export async function purchaseCheckedItemsWithUndo(
+  items: ShoppingItem[]
+): Promise<() => Promise<void>> {
+  const checked = items.filter((item) => item.isChecked);
+  const before = new Map((await pantryItemRepository.findAll()).map((row) => [row.id, row]));
+  await purchaseCheckedItems(checked);
+
+  return async () => {
+    const now = nowISO();
+    for (const row of await pantryItemRepository.findAll()) {
+      const previous = before.get(row.id);
+      if (!previous) {
+        await pantryItemRepository.delete(row.id);
+      } else if (previous.quantity !== row.quantity || previous.unit !== row.unit) {
+        await pantryItemRepository.update({ ...previous, updatedAt: now });
+      }
+    }
+    for (const item of checked) {
+      await shoppingItemRepository.insert({ ...item, id: generateUUID(), isChecked: false, checkedBy: null, updatedAt: now });
+    }
+  };
 }

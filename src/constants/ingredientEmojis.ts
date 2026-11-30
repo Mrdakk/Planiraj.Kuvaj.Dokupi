@@ -61,6 +61,39 @@ export const INGREDIENT_EMOJI_OPTIONS: { emoji: string; label: string }[] = [
   { emoji: '🍺', label: 'Pivo' },
   { emoji: '🌰', label: 'Orah' },
   { emoji: '🥜', label: 'Kikiriki' },
+  { emoji: '🍐', label: 'Kruška' },
+  { emoji: '🍉', label: 'Lubenica' },
+  { emoji: '🍈', label: 'Dinja' },
+  { emoji: '🍍', label: 'Ananas' },
+  { emoji: '🥭', label: 'Mango' },
+  { emoji: '🥝', label: 'Kivi' },
+  { emoji: '🥥', label: 'Kokos' },
+  { emoji: '🍠', label: 'Batat' },
+  { emoji: '🌱', label: 'Klice' },
+  { emoji: '🌻', label: 'Semenke' },
+  { emoji: '🍖', label: 'Meso sa kosti, rebra' },
+  { emoji: '🦑', label: 'Lignje' },
+  { emoji: '🐙', label: 'Hobotnica' },
+  { emoji: '🦪', label: 'Školjke' },
+  { emoji: '🦀', label: 'Rakovi' },
+  { emoji: '🥖', label: 'Baget' },
+  { emoji: '🥨', label: 'Perec' },
+  { emoji: '🥧', label: 'Kore za pitu' },
+  { emoji: '🥟', label: 'Knedle, njoke' },
+  { emoji: '🍜', label: 'Instant rezanci' },
+  { emoji: '🥣', label: 'Pahuljice, musli' },
+  { emoji: '🥞', label: 'Palačinke' },
+  { emoji: '🧇', label: 'Vafl' },
+  { emoji: '🍪', label: 'Keks' },
+  { emoji: '🍰', label: 'Torta, biskvit' },
+  { emoji: '🍮', label: 'Puding, želatin' },
+  { emoji: '🍦', label: 'Sladoled' },
+  { emoji: '🍩', label: 'Krofna' },
+  { emoji: '🍭', label: 'Bombone' },
+  { emoji: '🍿', label: 'Kokice' },
+  { emoji: '🧃', label: 'Sok' },
+  { emoji: '🥤', label: 'Gazirano piće' },
+  { emoji: '🥃', label: 'Rakija, žestoko' },
 ];
 
 const INGREDIENT_EMOJI_KEYWORDS: [string, string][] = [
@@ -83,7 +116,7 @@ const INGREDIENT_EMOJI_KEYWORDS: [string, string][] = [
   ['krompira', '🥔'],
   ['krumpir', '🥔'],
   ['krumpira', '🥔'],
-  ['batat', '🥔'],
+  ['batat', '🍠'],
   ['krompirov skrob', '🥔'],
   ['šargarepa', '🥕'],
   ['šargarepe', '🥕'],
@@ -387,6 +420,157 @@ const INGREDIENT_EMOJI_KEYWORDS: [string, string][] = [
   ['badem', '🌰'],
   ['bademi', '🌰'],
   ['kikiriki', '🥜'],
+  ['maslac od kikirikija', '🥜'],
+  ['pistaći', '🥜'],
+  ['indijski orah', '🌰'],
+  ['muskatni oraščić', '🌰'],
+  ['urme', '🌰'],
+  // Fruit
+  ['kruška', '🍐'],
+  ['krušaka', '🍐'],
+  ['lubenica', '🍉'],
+  ['dinja', '🍈'],
+  ['ananas', '🍍'],
+  ['mango', '🥭'],
+  ['kivi', '🥝'],
+  ['kokos', '🥥'],
+  ['kokosovo mleko', '🥥'],
+  ['kokosovo brašno', '🥥'],
+  ['limeta', '🍋'],
+  ['grejpfrut', '🍊'],
+  ['šljiva', '🍑'],
+  ['nektarina', '🍑'],
+  ['smokva', '🍑'],
+  ['kupina', '🫐'],
+  ['ribizla', '🍇'],
+  ['suvo grožđe', '🍇'],
+  ['brusnica', '🍒'],
+  // Vegetables and seeds
+  ['slatki krompir', '🍠'],
+  ['cvekla', '🥬'],
+  ['rotkvica', '🥕'],
+  ['paškanat', '🥕'],
+  ['peršunov koren', '🥕'],
+  ['rukola', '🥬'],
+  ['matovilac', '🥬'],
+  ['zelje', '🥬'],
+  ['klice', '🌱'],
+  ['semenke', '🌻'],
+  ['seme', '🌻'],
+  ['suncokret', '🌻'],
+  ['susam', '🌻'],
+  ['lan', '🌻'],
+  ['čia', '🌻'],
+  ['chia', '🌻'],
+  // Meat and fish
+  ['rebra', '🍖'],
+  ['rebarca', '🍖'],
+  ['kotlet', '🍖'],
+  ['krmenadla', '🥩'],
+  ['biftek', '🥩'],
+  ['stek', '🥩'],
+  ['šnicla', '🥩'],
+  ['džigerica', '🥩'],
+  ['svinjsko', '🥩'],
+  ['svinjski', '🥩'],
+  ['juneće', '🥩'],
+  ['juneći', '🥩'],
+  ['goveđe', '🥩'],
+  ['goveđi', '🥩'],
+  ['teleće', '🥩'],
+  ['jagnjeće', '🥩'],
+  ['batak', '🍗'],
+  ['bataci', '🍗'],
+  ['karabatak', '🍗'],
+  ['krilca', '🍗'],
+  ['ćureći', '🍗'],
+  ['šunka', '🥓'],
+  ['pečenica', '🥓'],
+  ['čvarci', '🥓'],
+  ['salama', '🌭'],
+  ['čajna', '🌭'],
+  ['pastrmka', '🐟'],
+  ['šaran', '🐟'],
+  ['som', '🐟'],
+  ['skuša', '🐟'],
+  ['orada', '🐟'],
+  ['brancin', '🐟'],
+  ['bakalar', '🐟'],
+  ['inćuni', '🐟'],
+  ['riblji', '🐟'],
+  ['lignje', '🦑'],
+  ['lignja', '🦑'],
+  ['hobotnica', '🐙'],
+  ['školjke', '🦪'],
+  ['dagnje', '🦪'],
+  ['rak', '🦀'],
+  ['rakovi', '🦀'],
+  ['surimi', '🦀'],
+  // Dairy and fats
+  ['kefir', '🥛'],
+  ['surutka', '🥛'],
+  ['šlag', '🥛'],
+  ['margarin', '🧈'],
+  ['mast', '🧈'],
+  ['rikota', '🧀'],
+  ['maskarpone', '🧀'],
+  ['mascarpone', '🧀'],
+  ['edamer', '🧀'],
+  ['ementaler', '🧀'],
+  ['gorgonzola', '🧀'],
+  // Bakery, dough and grains
+  ['baget', '🥖'],
+  ['perec', '🥨'],
+  ['kore za pitu', '🥧'],
+  ['kore', '🥧'],
+  ['lisnato testo', '🥧'],
+  ['knedle', '🥟'],
+  ['njoke', '🥟'],
+  ['njoki', '🥟'],
+  ['instant rezanci', '🍜'],
+  ['ramen', '🍜'],
+  ['ovsene pahuljice', '🥣'],
+  ['pahuljice', '🥣'],
+  ['musli', '🥣'],
+  ['palačinke', '🥞'],
+  ['vafl', '🧇'],
+  ['prašak za pecivo', '🌾'],
+  ['soda bikarbona', '🌾'],
+  ['heljda', '🌾'],
+  ['ječam', '🌾'],
+  ['kinoa', '🌾'],
+  ['bulgur', '🌾'],
+  ['proja', '🌽'],
+  // Sweets
+  ['keks', '🍪'],
+  ['piškote', '🍪'],
+  ['plazma', '🍪'],
+  ['biskvit', '🍰'],
+  ['torta', '🍰'],
+  ['puding', '🍮'],
+  ['želatin', '🍮'],
+  ['sladoled', '🍦'],
+  ['krofna', '🍩'],
+  ['bombone', '🍭'],
+  ['kokice', '🍿'],
+  ['nutela', '🍫'],
+  ['eurokrem', '🍫'],
+  // Drinks and condiments
+  ['sok', '🧃'],
+  ['kisela voda', '🥤'],
+  ['gazirani sok', '🥤'],
+  ['kola', '🥤'],
+  ['rakija', '🥃'],
+  ['viski', '🥃'],
+  ['liker', '🥃'],
+  ['rum', '🥃'],
+  ['tahini', '🫙'],
+  ['pesto', '🌿'],
+  ['karanfilić', '🌿'],
+  ['estragon', '🌿'],
+  ['žalfija', '🌿'],
+  ['majčina dušica', '🌿'],
+  ['začin', '🧂'],
 ];
 
 function emojiKey(value: string): string {
@@ -407,19 +591,54 @@ function foldLetters(value: string): string {
     .replace(/ž/g, 'z');
 }
 
+/** Case endings, longest first. Stripped only while at least three letters remain. */
+const CASE_ENDINGS = ['ama', 'ima', 'om', 'em', 'og', 'oj', 'ih', 'im', 'a', 'e', 'i', 'o', 'u'];
+
+/**
+ * A rough Serbian stem: drops one case ending so "krompirom", "jabuke" and "belog"
+ * meet "krompir", "jabuka" and "beli". Whole-word stems still keep "sirće" away from
+ * "sir" and "sočivo" away from "so".
+ */
+export function stemWord(word: string): string {
+  for (const ending of CASE_ENDINGS) {
+    if (word.endsWith(ending) && word.length - ending.length >= 3) {
+      return word.slice(0, -ending.length);
+    }
+  }
+  return word;
+}
+
 function ingredientWords(value: string): string[] {
   return foldLetters(value)
     .split(/[^a-z0-9]+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(stemWord);
 }
 
-const PREPARED_KEYWORDS = INGREDIENT_EMOJI_KEYWORDS.map(([keyword, emoji]) => ({
-  words: ingredientWords(keyword),
-  emoji,
-  length: foldLetters(keyword).replace(/\s+/g, ' ').trim().length,
-}))
-  .filter((entry) => entry.words.length > 0)
-  .sort((a, b) => b.length - a.length);
+/** Folded, stemmed words of a name, for comparing names. */
+export function ingredientStems(value: string): string[] {
+  return ingredientWords(value);
+}
+
+export interface PreparedKeyword {
+  words: string[];
+  emoji: string;
+  length: number;
+}
+
+/** Stems every keyword and orders them longest first, so "beli luk" wins over "luk". */
+export function prepareKeywords(pairs: [string, string][]): PreparedKeyword[] {
+  return pairs
+    .map(([keyword, emoji]) => ({
+      words: ingredientWords(keyword),
+      emoji,
+      length: foldLetters(keyword).replace(/\s+/g, ' ').trim().length,
+    }))
+    .filter((entry) => entry.words.length > 0)
+    .sort((a, b) => b.length - a.length);
+}
+
+const PREPARED_KEYWORDS = prepareKeywords(INGREDIENT_EMOJI_KEYWORDS);
 
 function phraseMatches(words: string[], keywordWords: string[]): boolean {
   if (keywordWords.length === 1) return words.includes(keywordWords[0]);
@@ -427,6 +646,16 @@ function phraseMatches(words: string[], keywordWords: string[]): boolean {
     if (keywordWords.every((word, offset) => words[start + offset] === word)) return true;
   }
   return false;
+}
+
+/** First keyword (longest first) whose stemmed words appear in `name`. */
+export function matchPreparedKeyword(name: string, prepared: PreparedKeyword[]): string | null {
+  const words = ingredientWords(name);
+  if (words.length === 0) return null;
+  for (const entry of prepared) {
+    if (phraseMatches(words, entry.words)) return entry.emoji;
+  }
+  return null;
 }
 
 export function canonicalIngredientEmoji(value: string | null | undefined): string | null {
@@ -443,12 +672,7 @@ export function isAllowedIngredientEmoji(value: string | null | undefined): bool
 }
 
 export function matchIngredientEmoji(name: string): string | null {
-  const words = ingredientWords(name);
-  if (words.length === 0) return null;
-  for (const entry of PREPARED_KEYWORDS) {
-    if (phraseMatches(words, entry.words)) return entry.emoji;
-  }
-  return null;
+  return matchPreparedKeyword(name, PREPARED_KEYWORDS);
 }
 
 export function ingredientEmojiPromptLines(): string {

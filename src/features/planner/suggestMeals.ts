@@ -124,3 +124,46 @@ export function suggestMeals(input: SuggestMealsInput): MealSuggestion[] {
   const remaining = pool.filter((recipe) => !excluded.has(recipe.id));
   return rankBy(remaining, input, (recipe) => klasicanScore(recipe, input.weekMeals)).slice(0, 3);
 }
+
+export interface RecipeStock {
+  /** Ingredients the kitchen can't cover for one cooking at `servings`. */
+  missingCount: number;
+  total: number;
+  missingNames: string[];
+}
+
+/** How much of a recipe the kitchen covers right now. */
+export function recipeStock(
+  recipe: Recipe,
+  data: Pick<SuggestMealsInput, 'recipeIngredients' | 'ingredients' | 'pantryItems'>,
+  servings: number = recipe.baseServings
+): RecipeStock {
+  const recipeIngredients = data.recipeIngredients.filter((item) => item.recipeId === recipe.id);
+  const usedIds = new Set(recipeIngredients.map((item) => item.ingredientId));
+  const output = calculate({
+    ingredients: data.ingredients.filter((item) => usedIds.has(item.id)),
+    recipes: [recipe],
+    recipeIngredients,
+    meals: [
+      {
+        id: `stock-${recipe.id}`,
+        mealPlanId: 'stock',
+        date: '2099-01-01',
+        mealType: 'Ručak',
+        recipeId: recipe.id,
+        servings,
+        notes: null,
+        isCooked: false,
+        createdAt: '',
+        updatedAt: '',
+      },
+    ],
+    pantryItems: data.pantryItems,
+  });
+  const missing = output.missing.filter((item) => item.meals.length > 0);
+  return {
+    missingCount: missing.length,
+    total: new Set(recipeIngredients.filter((item) => !item.optional).map((item) => item.ingredientId)).size,
+    missingNames: missing.map((item) => item.ingredientName),
+  };
+}

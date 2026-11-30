@@ -4,6 +4,17 @@ const BOOLEAN_COLUMNS = new Set([
   'is_checked',
   'is_manual',
   'track_presence',
+  'optional',
+]);
+
+/** Columns from the 20261129130000 migration; left out until the server has them. */
+const LATER_COLUMNS = new Set([
+  'package_size',
+  'package_unit',
+  'piece_grams',
+  'cook_member_id',
+  'checked_by',
+  'optional',
 ]);
 
 const JSON_COLUMNS: Record<string, string[]> = {
@@ -71,7 +82,8 @@ function maybeParseJson(value: unknown): unknown {
 export function toServerPayload(
   tableName: string,
   payload: Record<string, unknown>,
-  householdId: string
+  householdId: string,
+  serverHasLaterColumns = true
 ): Record<string, unknown> {
   const row: Record<string, unknown> = {};
 
@@ -90,6 +102,10 @@ export function toServerPayload(
     if (column in row) {
       row[column] = asBoolean(row[column]);
     }
+  }
+
+  if (!serverHasLaterColumns) {
+    for (const column of LATER_COLUMNS) delete row[column];
   }
 
   row.household_id = householdId;

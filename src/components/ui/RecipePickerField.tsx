@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppSheet } from '@/components/ui/AppSheet';
+import { Field, PickerButton } from '@/components/ui/Field';
+import { ListGroup } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
-import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+import { SearchField } from '@/components/ui/SearchField';
+import { colors, iconSize, spacing, typography } from '@/constants/theme';
 import { getRecipeEmoji } from '@/constants/emojis';
+import { recipeTint } from '@/constants/tints';
 import { recipeListSubtitle } from '@/features/recipes/classification';
 import { filterRecipes } from '@/features/recipes/search';
 import type { Recipe } from '@/types';
@@ -35,142 +39,57 @@ export function RecipePickerField({
   };
 
   return (
-    <View style={styles.container}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
-      <Pressable
-        onPress={() => setOpen(true)}
+    <Field label={label}>
+      <PickerButton
+        label={label}
+        value={selected?.name ?? null}
+        placeholder={placeholder}
         disabled={disabled}
-        style={[styles.field, disabled && styles.fieldDisabled]}
-        accessibilityRole="button"
-        accessibilityLabel={selected ? `${label}: ${selected.name}` : placeholder}
-      >
-        {selected ? (
-          <Text style={styles.emoji}>{getRecipeEmoji(selected.name, selected.emoji)}</Text>
-        ) : (
-          <Ionicons name="restaurant-outline" size={20} color={colors.primary} />
-        )}
-        <Text style={[styles.value, !selected && styles.placeholder]} numberOfLines={1}>
-          {selected?.name ?? placeholder}
-        </Text>
-        {disabled ? null : <Ionicons name="chevron-down" size={18} color={colors.textMuted} />}
-      </Pressable>
+        leading={
+          selected ? (
+            <Text style={styles.emoji}>{getRecipeEmoji(selected.name, selected.emoji)}</Text>
+          ) : (
+            <Ionicons name="restaurant-outline" size={iconSize.md - 2} color={colors.primary} />
+          )
+        }
+        onPress={() => setOpen(true)}
+      />
 
       <AppSheet
         visible={open}
         onClose={close}
         title="Izaberi recept"
         icon="restaurant-outline"
-        scrollable={false}
+        header={<SearchField value={query} onChangeText={setQuery} placeholder="Traži recept" />}
       >
-        <View style={styles.search}>
-          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Traži recept..."
-            placeholderTextColor={colors.textMuted}
-            style={styles.searchInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-          />
-        </View>
         {filtered.length === 0 ? (
           <Text style={styles.empty}>Nema recepta za ovu pretragu.</Text>
         ) : (
-          <ScrollView
-            style={styles.list}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {filtered.map((recipe) => {
-              const isSelected = recipe.id === value;
-              return (
-                <View key={recipe.id} style={styles.row}>
-                  <ListRow
-                    emoji={getRecipeEmoji(recipe.name, recipe.emoji)}
-                    title={recipe.name}
-                    subtitle={recipeListSubtitle(recipe)}
-                    trailing={isSelected ? '✓' : undefined}
-                    trailingColor={colors.primary}
-                    highlighted={isSelected}
-                    plain
-                    onPress={() => {
-                      onChange(recipe.id);
-                      close();
-                    }}
-                  />
-                </View>
-              );
-            })}
-          </ScrollView>
+          <ListGroup>
+            {filtered.map((recipe) => (
+              <ListRow
+                key={recipe.id}
+                emoji={getRecipeEmoji(recipe.name, recipe.emoji)}
+                tint={recipeTint(recipe.mealTypes)}
+                title={recipe.name}
+                subtitle={recipeListSubtitle(recipe)}
+                selected={recipe.id === value}
+                onPress={() => {
+                  onChange(recipe.id);
+                  close();
+                }}
+              />
+            ))}
+          </ListGroup>
         )}
       </AppSheet>
-    </View>
+    </Field>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: spacing.md,
-  },
-  label: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    minHeight: 48,
-  },
-  fieldDisabled: {
-    opacity: 0.6,
-  },
   emoji: {
     ...typography.emojiSmall,
-  },
-  value: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-  },
-  placeholder: {
-    color: colors.textMuted,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.sheetField,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    minHeight: 48,
-    marginBottom: spacing.sm,
-  },
-  searchInput: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-    paddingVertical: spacing.sm,
-  },
-  list: {
-    maxHeight: 360,
-  },
-  row: {
-    borderRadius: borderRadius.md,
-    overflow: 'hidden',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
   empty: {
     ...typography.body,

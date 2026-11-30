@@ -1,27 +1,142 @@
 import type { IngredientCategory } from '@/constants/categories';
-import { canonicalIngredientEmoji, matchIngredientEmoji } from '@/constants/ingredientEmojis';
+import {
+  canonicalIngredientEmoji,
+  matchIngredientEmoji,
+  matchPreparedKeyword,
+  prepareKeywords,
+} from '@/constants/ingredientEmojis';
 
 export { isAllowedIngredientEmoji } from '@/constants/ingredientEmojis';
 
 export type IngredientEmojiSource = 'user' | 'ai';
 
+/** Dish names to emoji. Matched by stemmed whole words, longest phrase first. */
 const RECIPE_KEYWORDS: [string, string][] = [
+  // Pasta and rice
   ['bolonjeze', '🍝'],
-  ['špaget', '🍝'],
-  ['spaget', '🍝'],
+  ['špageti', '🍝'],
   ['pasta', '🍝'],
-  ['musaka', '🥘'],
-  ['čorba', '🍲'],
-  ['corba', '🍲'],
-  ['pasulj', '🍲'],
-  ['grah', '🍲'],
+  ['makarone', '🍝'],
+  ['lazanje', '🍝'],
+  ['karbonara', '🍝'],
+  ['taljatele', '🍝'],
+  ['njoke', '🥟'],
+  ['njoki', '🥟'],
+  ['knedle', '🥟'],
+  ['ravioli', '🥟'],
   ['rižoto', '🍚'],
-  ['rizoto', '🍚'],
+  ['pirinač', '🍚'],
+  ['paela', '🥘'],
+  ['ramen', '🍜'],
+  ['rezanci', '🍜'],
+  // Stews and soups
+  ['musaka', '🥘'],
+  ['gulaš', '🥘'],
+  ['paprikaš', '🥘'],
+  ['đuveč', '🥘'],
+  ['podvarak', '🥘'],
+  ['sataraš', '🥘'],
+  ['punjene paprike', '🫑'],
+  ['sarma', '🥬'],
+  ['čorba', '🍲'],
+  ['supa', '🍲'],
+  ['krem supa', '🥣'],
+  ['potaž', '🥣'],
+  ['pasulj', '🍲'],
+  ['prebranac', '🫘'],
+  ['grah', '🍲'],
+  ['varivo', '🍲'],
+  ['riblja čorba', '🐟'],
+  // Meat and fish
   ['piletina', '🍗'],
   ['pile', '🍗'],
+  ['pileći', '🍗'],
+  ['batak', '🍗'],
+  ['krilca', '🍗'],
+  ['ćuretina', '🍗'],
+  ['ćevapi', '🍖'],
+  ['ćevapčići', '🍖'],
+  ['pljeskavica', '🍔'],
+  ['burger', '🍔'],
+  ['hamburger', '🍔'],
+  ['rebarca', '🍖'],
+  ['roštilj', '🍖'],
+  ['karađorđeva', '🥩'],
+  ['šnicla', '🥩'],
+  ['bečka', '🥩'],
+  ['odrezak', '🥩'],
+  ['biftek', '🥩'],
+  ['stek', '🥩'],
+  ['pečenje', '🍖'],
+  ['ćufte', '🍝'],
+  ['mućkalica', '🥘'],
+  ['riba', '🐟'],
+  ['losos', '🐟'],
+  ['pastrmka', '🐟'],
+  ['oslić', '🐟'],
+  ['tuna', '🐟'],
+  ['lignje', '🦑'],
+  ['škampi', '🍤'],
+  ['sushi', '🍣'],
+  // Bread, pies and street food
+  ['pica', '🍕'],
+  ['pizza', '🍕'],
+  ['burek', '🥧'],
+  ['pita', '🥧'],
+  ['gibanica', '🥧'],
+  ['zeljanica', '🥧'],
+  ['krompiruša', '🥧'],
+  ['proja', '🌽'],
+  ['pogača', '🍞'],
+  ['hleb', '🍞'],
+  ['lepinja', '🫓'],
+  ['sendvič', '🥪'],
+  ['tost', '🥪'],
   ['fajita', '🌮'],
   ['tortilja', '🌮'],
+  ['tako', '🌮'],
+  ['burito', '🌯'],
+  ['kroasan', '🥐'],
+  // Eggs and breakfast
+  ['omlet', '🍳'],
+  ['kajgana', '🍳'],
+  ['jaja', '🍳'],
+  ['ovsena kaša', '🥣'],
+  ['kaša', '🥣'],
+  ['musli', '🥣'],
+  ['palačinke', '🥞'],
+  ['američke palačinke', '🥞'],
+  ['vafl', '🧇'],
+  ['uštipci', '🍩'],
+  ['mekike', '🍩'],
+  // Vegetables and sides
+  ['salata', '🥗'],
+  ['šopska', '🥗'],
+  ['pomfrit', '🍟'],
+  ['pire', '🥔'],
+  ['krompir', '🥔'],
+  ['pečurke', '🍄'],
+  ['tikvice', '🥒'],
+  ['ajvar', '🫑'],
+  // Sweets and drinks
+  ['torta', '🎂'],
+  ['kolač', '🍰'],
+  ['kolači', '🍰'],
+  ['tiramisu', '🍰'],
+  ['čizkejk', '🍰'],
+  ['štrudla', '🥐'],
+  ['krofne', '🍩'],
+  ['mafini', '🧁'],
+  ['kapkejk', '🧁'],
+  ['keks', '🍪'],
+  ['kolačići', '🍪'],
+  ['puding', '🍮'],
+  ['sladoled', '🍦'],
+  ['smuti', '🥤'],
+  ['limunada', '🍋'],
 ];
+
+const PREPARED_RECIPE_KEYWORDS = prepareKeywords(RECIPE_KEYWORDS);
 
 const CATEGORY_EMOJI: Record<IngredientCategory, string> = {
   Povrće: '🥬',
@@ -33,15 +148,6 @@ const CATEGORY_EMOJI: Record<IngredientCategory, string> = {
   Začini: '🧂',
   Ostalo: '🧺',
 };
-
-function matchKeyword(name: string, pairs: [string, string][]): string | null {
-  const normalized = name.trim().toLowerCase();
-  const sorted = [...pairs].sort((a, b) => b[0].length - a[0].length);
-  for (const [keyword, emoji] of sorted) {
-    if (normalized.includes(keyword)) return emoji;
-  }
-  return null;
-}
 
 export function normalizeRecipeEmoji(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -79,7 +185,7 @@ export function getSaltShakerContents(name: string): SaltShakerContents | null {
 }
 
 export function getRecipeEmoji(name: string, stored?: string | null): string {
-  return normalizeRecipeEmoji(stored) ?? matchKeyword(name, RECIPE_KEYWORDS) ?? '🍽️';
+  return normalizeRecipeEmoji(stored) ?? matchPreparedKeyword(name, PREPARED_RECIPE_KEYWORDS) ?? '🍽️';
 }
 
 export function getIngredientEmoji(

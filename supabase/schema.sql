@@ -209,7 +209,7 @@ create table if not exists public.meals (
   meal_plan_id uuid not null references public.meal_plans on delete cascade,
   date date not null,
   meal_type text not null,
-  recipe_id uuid not null references public.recipes on delete restrict,
+  recipe_id uuid references public.recipes on delete restrict,
   servings integer not null default 4,
   notes text,
   is_cooked boolean not null default false,
@@ -544,3 +544,11 @@ grant execute on function public.join_household(uuid, text) to authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.set_updated_at() from public, anon, authenticated;
 
+
+-- Added 2026-11-29: packs and piece weights, optional recipe ingredients, people on meals and items.
+alter table public.ingredients add column if not exists package_size numeric;
+alter table public.ingredients add column if not exists package_unit text;
+alter table public.ingredients add column if not exists piece_grams numeric;
+alter table public.recipe_ingredients add column if not exists optional boolean not null default false;
+alter table public.meals add column if not exists cook_member_id uuid;
+alter table public.shopping_items add column if not exists checked_by uuid;

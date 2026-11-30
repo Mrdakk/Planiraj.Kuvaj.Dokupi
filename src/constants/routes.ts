@@ -1,10 +1,9 @@
 export const routes = {
   tabs: {
     plan: 'plan',
-    kitchen: 'kitchen',
-    missing: 'missing',
+    recipes: 'recipes',
     shopping: 'shopping',
-    more: 'more',
+    kitchen: 'kitchen',
   },
   screens: {
     recipeDetail: 'recipes/[id]',
@@ -12,19 +11,14 @@ export const routes = {
     recipeCreate: 'recipes/create',
     pantryItemDetail: 'pantry/[id]',
     mealDetail: 'meals/[id]',
-    mealCreate: 'meals/create',
     mealEdit: 'meals/edit/[id]',
-    shoppingItemDetail: 'shopping/[id]',
     settings: 'settings',
-    favorites: 'favorites',
-    history: 'history',
   },
 } as const;
 
 export const tabLabels = {
   plan: 'Plan',
-  kitchen: 'Kuhinja',
-  missing: 'Fali',
+  recipes: 'Recepti',
   shopping: 'Kupovina',
-  more: 'Više',
+  kitchen: 'Kuhinja',
 } as const;

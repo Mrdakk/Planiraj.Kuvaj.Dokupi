@@ -13,6 +13,7 @@ const columns = [
   'is_cooked',
   'created_at',
   'updated_at',
+  'cook_member_id',
   'sync_status',
 ];
 
@@ -23,12 +24,13 @@ const mapper = {
       mealPlanId: String(row.meal_plan_id),
       date: String(row.date),
       mealType: String(row.meal_type) as Meal['mealType'],
-      recipeId: String(row.recipe_id),
+      recipeId: row.recipe_id ? String(row.recipe_id) : null,
       servings: Number(row.servings),
       notes: row.notes ? String(row.notes) : null,
       isCooked: Number(row.is_cooked) === 1 || row.is_cooked === true,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
+      cookMemberId: row.cook_member_id ? String(row.cook_member_id) : null,
     };
   },
   toRow(entity: Meal): Record<string, unknown> {
@@ -43,6 +45,7 @@ const mapper = {
       is_cooked: entity.isCooked ? 1 : 0,
       created_at: entity.createdAt,
       updated_at: entity.updatedAt,
+      cook_member_id: entity.cookMemberId ?? null,
       sync_status: 'pending' as SyncStatus,
     };
   },

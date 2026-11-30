@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, iconSize, radii, typography, spacing } from '@/constants/theme';
+import { colors, iconSize, layout, radii, typography, spacing } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
 
 interface EmptyStateProps {
@@ -20,7 +20,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <View style={styles.container}>
-      <View style={styles.iconCircle}>
+      <View style={styles.icon}>
         <Ionicons name={icon} size={iconSize.xl} color={colors.primary} />
       </View>
       <Text style={styles.title} accessibilityRole="header">
@@ -36,23 +36,22 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: spacing.xl,
-    margin: spacing.lg,
+    padding: spacing.xxxl,
   },
-  iconCircle: {
-    width: iconSize.xl * 2,
-    height: iconSize.xl * 2,
-    borderRadius: radii.pill,
-    backgroundColor: colors.successSoft,
+  icon: {
+    width: layout.heroEmoji,
+    height: layout.heroEmoji,
+    borderRadius: radii.hero,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
   },
   title: {
-    ...typography.displayTitle,
+    ...typography.h2,
     color: colors.text,
     textAlign: 'center',
   },
@@ -61,9 +60,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.sm,
     textAlign: 'center',
+    maxWidth: 320,
   },
   action: {
-    marginTop: spacing.lg,
-    alignSelf: 'stretch',
+    marginTop: spacing.xl,
+    minWidth: 200,
   },
 });

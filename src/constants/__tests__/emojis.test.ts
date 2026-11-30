@@ -175,3 +175,40 @@ describe('getSaltShakerContents', () => {
     expect(getSaltShakerContents('Soja')).toBeNull();
   });
 });
+
+describe('stemmed matching', () => {
+  it('recognises inflected forms without listing each one', () => {
+    expect(getIngredientEmoji('Krompirom')).toBe('🥔');
+    expect(getIngredientEmoji('Jabuke')).toBe('🍎');
+    expect(getIngredientEmoji('Paradajzom')).toBe('🍅');
+    expect(getIngredientEmoji('Kobasicom')).toBe('🌭');
+    expect(getIngredientEmoji('Jajima')).toBe('🥚');
+    expect(getIngredientEmoji('Belim lukom')).toBe('🧄');
+  });
+
+  it('keeps look-alike words apart', () => {
+    expect(getIngredientEmoji('Ribani sir')).toBe('🧀');
+    expect(getIngredientEmoji('Sok od limuna')).toBe('🍋');
+    expect(getIngredientEmoji('Kora limuna')).toBe('🍋');
+    expect(getIngredientEmoji('Sirće')).toBe('🫙');
+  });
+
+  it('knows the wider catalog', () => {
+    expect(getIngredientEmoji('Kruške')).toBe('🍐');
+    expect(getIngredientEmoji('Lignje')).toBe('🦑');
+    expect(getIngredientEmoji('Ovsene pahuljice')).toBe('🥣');
+    expect(getIngredientEmoji('Kore za pitu')).toBe('🥧');
+    expect(getIngredientEmoji('Batat')).toBe('🍠');
+    expect(getIngredientEmoji('Svinjski vrat')).toBe('🥩');
+    expect(isAllowedIngredientEmoji('🍐')).toBe(true);
+  });
+
+  it('gives common dishes their own emoji', () => {
+    expect(getRecipeEmoji('Sarma')).toBe('🥬');
+    expect(getRecipeEmoji('Pljeskavica sa lukom')).toBe('🍔');
+    expect(getRecipeEmoji('Palačinke sa džemom')).toBe('🥞');
+    expect(getRecipeEmoji('Šopska salata')).toBe('🥗');
+    expect(getRecipeEmoji('Riblja čorba')).toBe('🐟');
+    expect(getRecipeEmoji('Pica margarita')).toBe('🍕');
+  });
+});

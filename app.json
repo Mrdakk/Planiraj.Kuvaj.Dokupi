@@ -1,30 +1,31 @@
 {
   "expo": {
-    "name": "Planiraj.Kuvaj.Kupi",
+    "name": "Planiraj.Kuvaj.Dokupi",
     "slug": "planiraj-kuvaj-kupi",
     "version": "1.0.0",
-    "scheme": "planirajkuvajkupi",
+    "scheme": ["planirajkuvajdokupi", "planirajkuvajkupi"],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "primaryColor": "#B04A17",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F4EFE6"
+      "backgroundColor": "#EFE7DA"
     },
     "androidNavigationBar": {
-      "backgroundColor": "#F4EFE6",
+      "backgroundColor": "#FAF5EC",
       "barStyle": "dark-content"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.pkk.planirajkuvajkupi"
+      "bundleIdentifier": "com.pkd.planirajkuvajdokupi"
     },
     "android": {
-      "package": "com.pkk.planirajkuvajkupi",
+      "package": "com.pkd.planirajkuvajdokupi",
       "userInterfaceStyle": "light",
       "adaptiveIcon": {
-        "backgroundColor": "#F4EFE6",
+        "backgroundColor": "#EFE7DA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -38,7 +39,6 @@
       "expo-router",
       "expo-sqlite",
       "expo-image",
-      "@react-native-community/datetimepicker",
       [
         "expo-camera",
         {

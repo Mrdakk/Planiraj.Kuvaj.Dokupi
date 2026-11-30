@@ -112,6 +112,19 @@ function throwIfError(error: { message: string } | null): void {
   if (error) throw new Error(error.message);
 }
 
+let laterColumnsConfirmed = false;
+
+/**
+ * Whether the server already has the columns of the 20261129130000 migration. Asked once
+ * per sync until confirmed, so an app updated before the server keeps syncing.
+ */
+async function serverHasLaterColumns(): Promise<boolean> {
+  if (laterColumnsConfirmed) return true;
+  const { error } = await requireSupabase().from('ingredients').select('package_size').limit(1);
+  if (!error) laterColumnsConfirmed = true;
+  return !error;
+}
+
 async function pushQueueItem(item: SQLiteSyncQueueRow, householdId: string): Promise<void> {
   const client = requireSupabase();
   const table = item.table_name as TableName;
@@ -125,7 +138,7 @@ async function pushQueueItem(item: SQLiteSyncQueueRow, householdId: string): Pro
       return;
     }
 
-    const serverPayload = toServerPayload(table, payload, householdId);
+    const serverPayload = toServerPayload(table, payload, householdId, await serverHasLaterColumns());
 
     if (item.operation === 'UPDATE') {
       const { data: serverRow, error } = await client
@@ -216,7 +229,11 @@ async function upsertLocalRow(
   serverRow: Record<string, unknown>
 ): Promise<void> {
   const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${tableName})`);
-  const columns = info.map((col) => col.name).filter((col) => col !== 'sync_status');
+  // Only columns the server sent: local-only ones (emoji) and ones it does not have yet
+  // keep their value instead of being wiped.
+  const columns = info
+    .map((col) => col.name)
+    .filter((col) => col !== 'sync_status' && serverRow[col] !== undefined);
 
   const existing = await db.getFirstAsync<Record<string, unknown>>(
     `SELECT id FROM ${tableName} WHERE id = ?`,

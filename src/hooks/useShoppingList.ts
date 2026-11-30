@@ -1,24 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from './queryKeys';
 import { invalidateAfterShoppingChange } from './invalidate';
-import { shoppingListRepository, shoppingItemRepository } from '@/services/repositories';
-import type { ShoppingItem, ShoppingList } from '@/types';
+import { shoppingItemRepository } from '@/services/repositories';
+import type { ShoppingItem } from '@/types';
 
-export function useShoppingList(weekStart: string) {
-  return useQuery<ShoppingList | null>({
-    queryKey: queryKeys.shoppingList(weekStart),
-    queryFn: async () => {
-      const lists = await shoppingListRepository.findManyWhere('week_start = ?', [weekStart]);
-      return lists[0] ?? null;
-    },
-  });
-}
-
-export function useShoppingItems(listId: string | undefined) {
+/** Every item of the family's list, including ones left from older weekly lists. */
+export function useShoppingItems() {
   return useQuery({
-    queryKey: queryKeys.shoppingItems(listId ?? ''),
-    queryFn: () => shoppingItemRepository.findManyWhere('shopping_list_id = ?', [listId ?? '']),
-    enabled: !!listId,
+    queryKey: queryKeys.shoppingItems,
+    queryFn: () => shoppingItemRepository.findAll('created_at ASC'),
   });
 }
 

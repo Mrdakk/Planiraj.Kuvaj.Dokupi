@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, typography, spacing } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import { RecipeForm } from '@/features/recipes/RecipeForm';
 import { updateRecipeWithIngredients, type CreateRecipeInput } from '@/features/recipes/service';
 import { useRecipe } from '@/hooks/useRecipes';
 import { invalidateAfterRecipeChange } from '@/hooks/invalidate';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonList } from '@/components/ui/SkeletonList';
 
 const screenOptions = { title: 'Izmeni recept' };
 
@@ -40,7 +41,7 @@ export default function EditRecipeScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <Stack.Screen options={screenOptions} />
-        <Text style={styles.subtitle}>Učitavanje...</Text>
+        <SkeletonList rows={4} />
       </SafeAreaView>
     );
   }
@@ -86,10 +87,5 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  subtitle: {
-    ...typography.body,
-    color: colors.textSecondary,
-    padding: spacing.lg,
   },
 });

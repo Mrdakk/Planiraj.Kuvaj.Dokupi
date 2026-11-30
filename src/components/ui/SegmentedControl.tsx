@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { borderRadius, colors, hit, spacing, typography } from '@/constants/theme';
+import { colors, hit, radii, shadows, spacing, typography } from '@/constants/theme';
 
 interface SegmentedControlProps<T extends string> {
   options: readonly { value: T; label: string }[];
@@ -35,24 +35,24 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: borderRadius.full,
+    backgroundColor: colors.track,
+    borderRadius: radii.field,
     padding: spacing.xs,
     gap: spacing.xs,
   },
   segment: {
     flex: 1,
-    minHeight: hit.min - spacing.sm,
+    minHeight: hit.min - spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: borderRadius.full,
+    borderRadius: radii.tag,
   },
   segmentActive: {
     backgroundColor: colors.surface,
+    ...shadows.md,
   },
   label: {
-    ...typography.bodySmall,
-    fontFamily: typography.button.fontFamily,
+    ...typography.bodySmallStrong,
     color: colors.textSecondary,
   },
   labelActive: {

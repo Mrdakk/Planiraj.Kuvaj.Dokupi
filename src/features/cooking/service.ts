@@ -6,13 +6,20 @@ import {
   ingredientRepository,
 } from '@/services/repositories';
 import { scaleQuantity } from '@/calculations/engine';
-import { convertQuantity } from '@/constants/units';
+import { convertAmount, gramsPerUnit } from '@/constants/ingredientKnowledge';
+import type { Unit } from '@/constants/units';
 import { nowISO } from '@/database/repository';
 import { generateUUID } from '@/lib/uuid';
 import { displayIngredientName } from '@/lib/ingredientNames';
-import type { Meal, PantryItem, ConsumptionLog } from '@/types';
+import type { Ingredient, Meal, PantryItem, ConsumptionLog } from '@/types';
 
 export { displayIngredientName };
+
+/** Piece weights for one ingredient, so 2 onions can come out of a kilogram. */
+function piecesOf(ingredients: Ingredient[], ingredientId: string): (unit: Unit) => number | null {
+  const ingredient = ingredients.find((item) => item.id === ingredientId);
+  return (unit) => (ingredient ? gramsPerUnit(ingredient.name, unit, ingredient.pieceGrams) : null);
+}
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -79,12 +86,14 @@ export async function buildConsumptionPreview(
 
   const items: ConsumptionPreviewItem[] = [];
   for (const ri of recipeIngredients) {
+    if (ri.optional) continue;
+    const pieces = piecesOf(allIngredients, ri.ingredientId);
     const quantity = scaleQuantity(ri.quantity, recipeBaseServings, meal.servings);
     const available = pantryItems
       .filter((p) => p.ingredientId === ri.ingredientId)
       .reduce((sum, p) => {
         if (p.unit === ri.unit) return sum + p.quantity;
-        const converted = convertQuantity(p.quantity, p.unit, ri.unit);
+        const converted = convertAmount(p.quantity, p.unit, ri.unit, pieces);
         return converted !== null ? sum + converted : sum;
       }, 0);
     const trackPresence = presenceIds.has(ri.ingredientId);
@@ -146,6 +155,8 @@ export async function consumeMeal(input: ConsumeMealInput): Promise<ConsumptionL
   };
 
   for (const ri of recipeIngredients) {
+    if (ri.optional) continue;
+    const pieces = piecesOf(allIngredients, ri.ingredientId);
     if (presenceIds.has(ri.ingredientId)) {
       const stillHave = presenceStillHave?.get(ri.ingredientId);
       if (stillHave === undefined) continue;
@@ -208,10 +219,10 @@ export async function consumeMeal(input: ConsumeMealInput): Promise<ConsumptionL
           updatedAt: now,
         });
       } else {
-        const convertedAvailable = convertQuantity(available, pantryItem.unit, ri.unit);
+        const convertedAvailable = convertAmount(available, pantryItem.unit, ri.unit, pieces);
         if (convertedAvailable !== null) {
           const consumeConverted = Math.min(convertedAvailable, remainingToConsume);
-          const consumeInPantryUnit = convertQuantity(consumeConverted, ri.unit, pantryItem.unit) ?? 0;
+          const consumeInPantryUnit = convertAmount(consumeConverted, ri.unit, pantryItem.unit, pieces) ?? 0;
           consumeAmount = consumeConverted;
           updatedPantryItems.push({
             ...pantryItem,
@@ -245,6 +256,7 @@ export async function unconsumeMeal(meal: Meal): Promise<void> {
 
   const logs = await consumptionLogRepository.findManyWhere('meal_id = ?', [meal.id]);
   const pantryItems = await pantryItemRepository.findAll();
+  const allIngredients = await ingredientRepository.findAll();
   const now = nowISO();
 
   const byIngredient = new Map<string, PantryItem[]>();
@@ -274,7 +286,7 @@ export async function unconsumeMeal(meal: Meal): Promise<void> {
 
     let restored = false;
     for (const item of existing) {
-      const converted = convertQuantity(log.quantity, log.unit, item.unit);
+      const converted = convertAmount(log.quantity, log.unit, item.unit, piecesOf(allIngredients, log.ingredientId));
       if (converted === null) continue;
       const next = {
         ...item,

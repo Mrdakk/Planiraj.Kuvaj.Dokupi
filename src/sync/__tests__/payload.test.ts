@@ -76,3 +76,16 @@ describe('toServerPayload', () => {
     expect(payload.is_favorite).toBe(true);
   });
 });
+
+describe('columns the server may not have yet', () => {
+  const meal = { id: 'm1', cookMemberId: null, updatedAt: '2026-11-29T00:00:00.000Z' };
+
+  it('sends cleared values once the server has the columns', () => {
+    expect(toServerPayload('meals', meal, householdId, true)).toHaveProperty('cook_member_id', null);
+    expect(toServerPayload('recipe_ingredients', { id: 'r', optional: false }, householdId, true)).toHaveProperty('optional', false);
+  });
+
+  it('leaves them out before that', () => {
+    expect(toServerPayload('meals', meal, householdId, false)).not.toHaveProperty('cook_member_id');
+  });
+});

@@ -1,98 +1,132 @@
 import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SectionList, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListCell } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
-import { borderRadius, colors, layout, spacing, typography } from '@/constants/theme';
+import { SearchField } from '@/components/ui/SearchField';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { StockPill } from '@/components/ui/StockPill';
+import { colors, layout, mealColors, spacing } from '@/constants/theme';
+import { recipeTint } from '@/constants/tints';
 import { getRecipeEmoji } from '@/constants/emojis';
 import { mealTypes, type MealType } from '@/constants/categories';
 import { recipeListSubtitle } from '@/features/recipes/classification';
 import { browseRecipes, groupRecipesByMealType } from '@/features/recipes/search';
-import { isCreatedToday } from '@/lib/dates';
+import { formatShortDay, isCreatedToday } from '@/lib/dates';
+import { useRecipeStock } from '@/hooks/useRecipes';
+import { useLastCooked } from '@/hooks/useHistory';
 import type { Recipe } from '@/types';
 
+const FAVORITES = 'Omiljeni';
+const COOKED = 'Skuvano';
+const FILTERS = [FAVORITES, COOKED, ...mealTypes] as const;
+
+/**
+ * All recipes with search and one row of filters: favorites, recently cooked
+ * (replaces the old History screen) and meal types.
+ */
 export function RecipeBrowseList({
   recipes,
   emptyTitle,
   emptyMessage,
-  emptyActionTitle,
-  onEmptyAction,
-  favoriteOnly,
 }: {
   recipes: Recipe[];
   emptyTitle: string;
   emptyMessage: string;
-  emptyActionTitle?: string;
-  onEmptyAction?: () => void;
-  favoriteOnly?: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
-  const [mealType, setMealType] = useState<MealType | null>(null);
-  const source = useMemo(
-    () => (favoriteOnly ? recipes.filter((recipe) => recipe.isFavorite) : recipes),
-    [favoriteOnly, recipes]
-  );
-  const visible = useMemo(
-    () => browseRecipes(source, search, mealType),
-    [source, search, mealType]
-  );
-  const sections = useMemo(() => {
-    const groups = mealType
-      ? [{ type: mealType, recipes: visible }]
-      : groupRecipesByMealType(visible);
-    return groups.map((group) => ({ title: group.type, data: group.recipes }));
-  }, [mealType, visible]);
+  const [filter, setFilter] = useState<string | null>(null);
+  const stock = useRecipeStock();
+  const { data: lastCooked } = useLastCooked();
 
-  if (source.length === 0) {
+  const sections = useMemo((): { title: string; mealType: MealType | null; data: Recipe[] }[] => {
+    const mealType = filter && (mealTypes as readonly string[]).includes(filter) ? (filter as MealType) : null;
+    let visible = browseRecipes(recipes, search, mealType);
+    if (filter === FAVORITES) {
+      visible = visible.filter((recipe) => recipe.isFavorite);
+    }
+    if (filter === COOKED) {
+      const cooked = visible
+        .filter((recipe) => lastCooked?.has(recipe.id))
+        .sort((a, b) => (lastCooked?.get(b.id) ?? '').localeCompare(lastCooked?.get(a.id) ?? ''));
+      return cooked.length > 0 ? [{ title: 'Poslednje skuvano prvo', mealType: null, data: cooked }] : [];
+    }
+    const groups = mealType ? [{ type: mealType, recipes: visible }] : groupRecipesByMealType(visible);
+    return groups
+      .filter((group) => group.recipes.length > 0)
+      .map((group) => ({
+        title: group.type as string,
+        mealType: (mealTypes as readonly string[]).includes(group.type) ? (group.type as MealType) : null,
+        data: group.recipes,
+      }));
+  }, [filter, lastCooked, recipes, search]);
+
+  if (recipes.length === 0) {
     return (
       <EmptyState
         title={emptyTitle}
         message={emptyMessage}
-        actionTitle={emptyActionTitle}
-        onAction={onEmptyAction}
+        icon="book-outline"
       />
     );
   }
 
+  const subtitleFor = (recipe: Recipe) => {
+    if (filter === COOKED) {
+      const date = lastCooked?.get(recipe.id);
+      return date ? `Skuvano ${formatShortDay(date)}` : recipeListSubtitle(recipe);
+    }
+    return recipeListSubtitle(recipe);
+  };
+
   return (
     <>
-      <TextInput
-        style={styles.search}
-        placeholder="Pretraga..."
-        placeholderTextColor={colors.textMuted}
-        value={search}
-        onChangeText={setSearch}
-      />
-      <ChipRow
-        items={mealTypes}
-        selected={mealType}
-        onSelect={(value) => setMealType(value as MealType | null)}
-        allLabel="Sve"
-      />
-      {visible.length === 0 ? (
-        <Text style={styles.empty}>Nema recepta za ovu pretragu.</Text>
+      <SearchField value={search} onChangeText={setSearch} placeholder="Traži recept" style={styles.search} />
+      <ChipRow items={FILTERS} selected={filter} onSelect={setFilter} allLabel="Sve" />
+      {sections.length === 0 ? (
+        <EmptyState
+          icon={filter === FAVORITES ? 'heart-outline' : filter === COOKED ? 'restaurant-outline' : 'search-outline'}
+          title={filter === FAVORITES ? 'Nema omiljenih' : filter === COOKED ? 'Još ništa nije skuvano' : 'Nema rezultata'}
+          message={
+            filter === COOKED
+              ? 'Označi obrok kao skuvan u planu.'
+              : filter === FAVORITES
+                ? 'Dodaj srce na receptu.'
+                : 'Nema recepta za ovu pretragu.'
+          }
+        />
       ) : (
         <SectionList
           sections={sections}
           keyExtractor={(item, index) => `${item.id}-${index}`}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled
+          showsVerticalScrollIndicator={false}
           renderSectionHeader={({ section }) => (
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <SectionTitle inset style={styles.sectionTitle}>
+              {section.title}
+            </SectionTitle>
           )}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          renderItem={({ item }) => (
-            <ListRow
-              emoji={getRecipeEmoji(item.name, item.emoji)}
-              title={item.name}
-              subtitle={recipeListSubtitle(item)}
-              trailing={item.isFavorite ? '❤️' : undefined}
-              showNew={isCreatedToday(item.createdAt)}
-              onPress={() => router.push(`/recipes/${item.id}`)}
-            />
-          )}
+          renderItem={({ item, index, section }) => {
+            const recipeStock = stock.get(item.id);
+            return (
+              <ListCell first={index === 0} last={index === section.data.length - 1}>
+                <ListRow
+                  emoji={getRecipeEmoji(item.name, item.emoji)}
+                  tint={section.mealType ? mealColors[section.mealType].soft : recipeTint(item.mealTypes)}
+                  title={item.name}
+                  favorite={item.isFavorite}
+                  subtitle={subtitleFor(item)}
+                  showNew={isCreatedToday(item.createdAt)}
+                  badge={recipeStock && recipeStock.total > 0 ? <StockPill missingCount={recipeStock.missingCount} /> : null}
+                  onPress={() => router.push(`/recipes/${item.id}`)}
+                />
+              </ListCell>
+            );
+          }}
         />
       )}
     </>
@@ -101,40 +135,13 @@ export function RecipeBrowseList({
 
 const styles = StyleSheet.create({
   search: {
-    ...typography.body,
-    backgroundColor: colors.surface,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
-  },
-  empty: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    padding: spacing.lg,
+    marginBottom: spacing.md,
   },
   list: {
     paddingBottom: layout.fabClearance,
   },
   sectionTitle: {
-    ...typography.caption,
-    color: colors.success,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     backgroundColor: colors.background,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginLeft: layout.listInset,
   },
 });

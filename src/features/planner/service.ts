@@ -47,13 +47,13 @@ export function compareMealsByPlanOrder(a: Meal, b: Meal): number {
 export function formatDateLabel(dateStr: string): string {
   const d = parseISODate(dateStr);
   if (!d) return formatDisplayDate(dateStr);
-  const days = ['NED', 'PON', 'UTO', 'SRE', 'ČET', 'PET', 'SUB'];
+  const days = ['Ned', 'Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub'];
   return `${days[d.getDay()]} ${formatDisplayDateFromDate(d)}`;
 }
 
 export function formatDayParts(dateStr: string): { day: string; date: string } {
   const d = parseISODate(dateStr) ?? new Date();
-  const days = ['NED', 'PON', 'UTO', 'SRE', 'ČET', 'PET', 'SUB'];
+  const days = ['Ned', 'Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub'];
   return { day: days[d.getDay()], date: formatDisplayDateFromDate(d) };
 }
 
@@ -139,7 +139,7 @@ export async function addMeal(
   planId: string,
   date: string,
   mealType: MealType,
-  recipeId: string,
+  recipeId: string | null,
   servings: number,
   notes?: string,
   options?: MealWriteOptions

@@ -64,6 +64,8 @@ export function groupMissingByDay(
       covered -= fromPantry;
       const quantity = breakdown.quantity - fromPantry;
       if (quantity <= EPSILON) continue;
+      const recipeId = meal.recipeId;
+      if (!recipeId) continue;
 
       let recipesForDay = days.get(meal.date);
       if (!recipesForDay) {
@@ -71,14 +73,14 @@ export function groupMissingByDay(
         days.set(meal.date, recipesForDay);
       }
 
-      let recipeGroup = recipesForDay.get(meal.recipeId);
+      let recipeGroup = recipesForDay.get(recipeId);
       if (!recipeGroup) {
         recipeGroup = {
-          recipeName: recipeMap.get(meal.recipeId)?.name ?? 'Recept',
+          recipeName: recipeMap.get(recipeId)?.name ?? 'Recept',
           mealIds: new Set(),
           items: new Map(),
         };
-        recipesForDay.set(meal.recipeId, recipeGroup);
+        recipesForDay.set(recipeId, recipeGroup);
       }
       recipeGroup.mealIds.add(meal.id);
 

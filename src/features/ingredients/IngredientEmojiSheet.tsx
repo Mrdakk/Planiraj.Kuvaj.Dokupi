@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppSheet } from '@/components/ui/AppSheet';
 import { Button } from '@/components/ui/Button';
 import { INGREDIENT_EMOJI_OPTIONS } from '@/constants/ingredientEmojis';
-import { borderRadius, colors, layout, spacing, typography } from '@/constants/theme';
+import { colors, layout, radii, spacing, typography } from '@/constants/theme';
 import { displayIngredientName } from '@/lib/ingredientNames';
+import { sentenceCase } from '@/lib/sentenceCase';
 import { useUpdateIngredient } from '@/hooks/useIngredients';
 import type { Ingredient } from '@/types';
 
@@ -43,8 +44,17 @@ export function IngredientEmojiSheet({
       visible={ingredient !== null}
       onClose={onClose}
       title="Ikonica namirnice"
-      subtitle={name ? `${name}. Izaberi ikonicu ili vrati automatsku.` : undefined}
+      subtitle={name ? sentenceCase(name) : undefined}
       icon="happy-outline"
+      footer={
+        <Button
+          title="Vrati automatsku"
+          icon="refresh"
+          variant="outline"
+          onPress={() => choose(null)}
+          disabled={saving}
+        />
+      }
     >
       <View style={styles.grid}>
         {INGREDIENT_EMOJI_OPTIONS.map((option) => {
@@ -56,19 +66,14 @@ export function IngredientEmojiSheet({
               disabled={saving}
               accessibilityRole="button"
               accessibilityLabel={option.label}
-              style={[styles.cell, selected ? styles.cellSelected : null]}
+              accessibilityState={{ selected }}
+              style={({ pressed }) => [styles.cell, pressed && styles.cellPressed, selected && styles.cellSelected]}
             >
               <Text style={styles.emoji}>{option.emoji}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Button
-        title="Vrati automatsku"
-        variant="secondary"
-        onPress={() => choose(null)}
-        disabled={saving}
-      />
     </AppSheet>
   );
 }
@@ -87,22 +92,25 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.lg,
   },
   cell: {
     width: layout.emojiCell,
     height: layout.emojiCell,
-    borderRadius: borderRadius.md,
-    backgroundColor: colors.sheetField,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radii.field,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cellPressed: {
+    backgroundColor: colors.track,
+  },
   cellSelected: {
     borderColor: colors.primary,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.primarySoft,
   },
   emoji: {
     ...typography.emoji,

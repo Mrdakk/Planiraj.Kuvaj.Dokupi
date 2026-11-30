@@ -16,6 +16,7 @@ const columns = [
   'notes',
   'created_at',
   'updated_at',
+  'checked_by',
   'sync_status',
 ];
 
@@ -35,6 +36,7 @@ const mapper = {
       notes: row.notes ? String(row.notes) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
+      checkedBy: row.checked_by ? String(row.checked_by) : null,
     };
   },
   toRow(entity: ShoppingItem): Record<string, unknown> {
@@ -52,6 +54,7 @@ const mapper = {
       notes: entity.notes,
       created_at: entity.createdAt,
       updated_at: entity.updatedAt,
+      checked_by: entity.checkedBy ?? null,
       sync_status: 'pending' as SyncStatus,
     };
   },

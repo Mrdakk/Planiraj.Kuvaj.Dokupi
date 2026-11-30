@@ -267,7 +267,7 @@ describe('plan tab week day chips', () => {
 
   it('weekDayChipLabel: today is Danas, other days use weekday codes', () => {
     expect(weekDayChipLabel('2026-09-10', today)).toBe('Danas');
-    expect(weekDayChipLabel('2026-09-11', today)).toBe('PET');
+    expect(weekDayChipLabel('2026-09-11', today)).toBe('Pet');
   });
 
   it('defaultDayForWeek: today when in the week, otherwise Monday', () => {
