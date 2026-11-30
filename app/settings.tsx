@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import appConfig from '../app.json';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
-import { colors, typography, spacing } from '@/constants/theme';
+import { colors, hit, radii, spacing, typography } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
+import { Stepper } from '@/components/ui/Stepper';
+import { ToggleRow } from '@/components/ui/ToggleRow';
+import { useToast } from '@/components/ui/Toast';
+import { mealTypes } from '@/constants/categories';
+import { allowReminders } from '@/features/reminders/schedule';
+import { usePreferences } from '@/store/preferences';
 import { useAppStore, type AppState } from '@/store/appStore';
 import { autoSync } from '@/sync/runtime';
 import { getHouseholdState } from '@/features/household/state';
-import { buildJoinUrl } from '@/features/household/membership';
+import { buildJoinUrl, recoveryText } from '@/features/household/membership';
 import { networkLabel, syncStatusLabel } from '@/lib/networkCopy';
 import type { HouseholdState } from '@/types';
 
@@ -38,18 +43,20 @@ export default function SettingsScreen() {
   const { syncStatus, isOnline } = useAppStore();
   const [household, setHousehold] = useState<HouseholdState | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState<{ title: string; message: string } | null>(null);
+  const showToast = useToast();
+  const report = (result: { title: string; message: string }) =>
+    showToast({ message: `${result.title}. ${result.message}` });
 
   const syncNow = async () => {
     if (syncing) return;
     if (!isOnline) {
-      setSyncResult(SYNC_RESULT_COPY.offline);
+      report(SYNC_RESULT_COPY.offline);
       return;
     }
     setSyncing(true);
     try {
       await autoSync.runNow();
-      setSyncResult(SYNC_RESULT_COPY[useAppStore.getState().syncStatus]);
+      report(SYNC_RESULT_COPY[useAppStore.getState().syncStatus]);
     } finally {
       setSyncing(false);
     }
@@ -58,6 +65,22 @@ export default function SettingsScreen() {
   useEffect(() => {
     void getHouseholdState().then(setHousehold);
   }, []);
+
+  const preferences = usePreferences();
+  const changeReminder = async (apply: (value: boolean) => void, value: boolean) => {
+    if (value && !(await allowReminders())) {
+      showToast({ message: 'Dozvoli obaveštenja za ovu aplikaciju u podešavanjima telefona.' });
+      return;
+    }
+    apply(value);
+  };
+
+  const saveCode = () => {
+    if (!household) return;
+    Share.share({ message: recoveryText(household.displayName, household.joinToken) }).catch(() =>
+      showToast({ message: 'Deljenje nije uspelo. Prepiši kod iznad.' })
+    );
+  };
 
   const statusLabel = syncStatusLabel(syncStatus, isOnline);
 
@@ -84,20 +107,68 @@ export default function SettingsScreen() {
             <Text style={styles.token} selectable>
               {household.joinToken}
             </Text>
+            <Text style={[styles.hint, styles.gap]}>
+              Menjaš telefon? Sačuvaj kod van njega. Uz isto ime vraća te na tvoje mesto u porodici.
+            </Text>
+            <Button title="Sačuvaj kod" variant="secondary" onPress={saveCode} style={styles.saveCode} />
           </Card>
         ) : null}
 
         <Card style={styles.card}>
-          <Text style={styles.label}>Sinhronizacija porodice</Text>
-          <Text style={styles.value}>{statusLabel}</Text>
-          <Text style={styles.hint}>
-            Izmene se same šalju i preuzimaju. Drugi član porodice ih vidi bez ručnog osvežavanja.
-          </Text>
+          <View style={styles.row}>
+            <Text style={styles.value}>Koliko vas je za stolom</Text>
+            <Stepper
+              label="Porcije"
+              value={String(preferences.servings)}
+              onMinus={() => preferences.setServings(preferences.servings - 1)}
+              onPlus={() => preferences.setServings(preferences.servings + 1)}
+              minusDisabled={preferences.servings <= 1}
+            />
+          </View>
+          <Text style={styles.hint}>Sa toliko porcija počinje svaki novi obrok.</Text>
+          <Text style={[styles.value, styles.gap]}>Šta planiramo</Text>
+          <View style={styles.chips}>
+            {mealTypes.map((type) => {
+              const on = preferences.plannedTypes.includes(type);
+              return (
+                <Pressable
+                  key={type}
+                  onPress={() => preferences.togglePlannedType(type)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{type}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.hint}>Plan nudi prazna polja za izabrane obroke.</Text>
         </Card>
 
         <Card style={styles.card}>
-          <Text style={styles.label}>Mreža</Text>
-          <Text style={styles.value}>{networkLabel(isOnline)}</Text>
+          <Text style={styles.label}>Podsetnici</Text>
+          <ToggleRow
+            label="Sutrašnji obroci"
+            subtitle="Svako veče u 19 h, uz napomenu iz recepta."
+            value={preferences.remindMeals}
+            onValueChange={(value) => void changeReminder(preferences.setRemindMeals, value)}
+          />
+          <ToggleRow
+            label="Provera kuhinje"
+            subtitle="Nedeljom u 18 h."
+            value={preferences.remindKitchen}
+            onValueChange={(value) => void changeReminder(preferences.setRemindKitchen, value)}
+          />
+        </Card>
+
+        <Card style={styles.card}>
+          <Text style={styles.label}>Sinhronizacija porodice</Text>
+          <Text style={styles.value}>{statusLabel}</Text>
+          <Text style={styles.hint}>{networkLabel(isOnline)}</Text>
+          <Text style={styles.hint}>
+            Izmene se same šalju i preuzimaju. Drugi član porodice ih vidi bez ručnog osvežavanja.
+          </Text>
         </Card>
 
         <Button
@@ -113,21 +184,49 @@ export default function SettingsScreen() {
           <Text style={styles.value}>{appConfig.expo.version}</Text>
         </Card>
       </ScrollView>
-      <ConfirmSheet
-        visible={syncResult !== null}
-        title={syncResult?.title ?? ''}
-        message={syncResult?.message ?? ''}
-        confirmLabel="U redu"
-        variant={syncResult === SYNC_RESULT_COPY.synced ? 'success' : 'warning'}
-        hideCancel
-        onConfirm={() => setSyncResult(null)}
-        onCancel={() => setSyncResult(null)}
-      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  saveCode: {
+    marginTop: spacing.sm,
+  },
+  gap: {
+    marginTop: spacing.lg,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginVertical: spacing.sm,
+  },
+  chip: {
+    minHeight: hit.min,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipOn: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    ...typography.bodySmall,
+    color: colors.text,
+  },
+  chipTextOn: {
+    color: colors.onPrimary,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

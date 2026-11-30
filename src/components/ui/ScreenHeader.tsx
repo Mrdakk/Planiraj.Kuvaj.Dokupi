@@ -11,6 +11,8 @@ interface ScreenHeaderProps {
   rightIcon?: keyof typeof Ionicons.glyphMap;
   rightLabel?: string;
   onRightPress?: () => void;
+  /** Small status next to the title, e.g. the sync badge. */
+  accessory?: ReactNode;
   /** Extra content under the title row, e.g. week navigation. */
   children?: ReactNode;
 }
@@ -23,6 +25,7 @@ export function ScreenHeader({
   rightIcon,
   rightLabel,
   onRightPress,
+  accessory,
   children,
 }: ScreenHeaderProps) {
   return (
@@ -38,6 +41,7 @@ export function ScreenHeader({
             </Text>
           ) : null}
         </View>
+        {accessory}
         {onRightPress && rightIcon ? (
           <Pressable
             onPress={onRightPress}

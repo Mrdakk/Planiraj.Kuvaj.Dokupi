@@ -39,8 +39,7 @@ import { shoppingItemRepository, shoppingListRepository } from '@/services/repos
 import {
   applyAddToShopping,
   checkedShoppingItems,
-  ensureShoppingList,
-  previewAddToShopping,
+  ensureMainShoppingList,
   updateShoppingItemDetails,
 } from '../service';
 
@@ -99,13 +98,13 @@ function createLine(overrides: Partial<ShoppingAddLine> = {}): ShoppingAddLine {
   };
 }
 
-describe('ensureShoppingList', () => {
+describe('ensureMainShoppingList', () => {
   beforeEach(() => {
     lists.findManyWhere.mockReset();
     lists.insert.mockReset();
   });
 
-  it('does not insert a second list for the same week', async () => {
+  it('creates one list that belongs to no week', async () => {
     const stored: ShoppingList[] = [];
     lists.findManyWhere.mockImplementation(async () => stored);
     lists.insert.mockImplementation(async (list) => {
@@ -113,61 +112,21 @@ describe('ensureShoppingList', () => {
       return list;
     });
 
-    const first = await ensureShoppingList(WEEK_START);
-    const second = await ensureShoppingList(WEEK_START);
+    const first = await ensureMainShoppingList();
+    const second = await ensureMainShoppingList();
 
+    expect(first.weekStart).toBeNull();
     expect(lists.insert).toHaveBeenCalledTimes(1);
     expect(second.id).toBe(first.id);
   });
-});
 
-describe('previewAddToShopping', () => {
-  beforeEach(() => {
-    lists.findManyWhere.mockReset();
-    lists.insert.mockReset();
-    items.findManyWhere.mockReset();
-    items.insert.mockReset();
-    items.update.mockReset();
-    lists.findManyWhere.mockResolvedValue([createList()]);
-    items.findManyWhere.mockResolvedValue([]);
-  });
+  it('picks the oldest when two phones created one offline', async () => {
+    lists.findManyWhere.mockResolvedValue([
+      createList({ id: 'b', createdAt: '2026-11-02T00:00:00.000Z' }),
+      createList({ id: 'a', createdAt: '2026-11-01T00:00:00.000Z' }),
+    ]);
 
-  it('puts unmatched ingredients on newLines', async () => {
-    const preview = await previewAddToShopping(WEEK_START, [createLine()]);
-
-    expect(preview.list.id).toBe('list-1');
-    expect(preview.newLines).toHaveLength(1);
-    expect(preview.newLines[0]?.ingredientId).toBe('ing-tomato');
-    expect(preview.conflicts).toHaveLength(0);
-  });
-
-  it('marks same ingredient and unit as a conflict', async () => {
-    items.findManyWhere.mockResolvedValue([createItem()]);
-
-    const preview = await previewAddToShopping(WEEK_START, [createLine()]);
-
-    expect(preview.newLines).toHaveLength(0);
-    expect(preview.conflicts).toHaveLength(1);
-    expect(preview.conflicts[0]?.existing.id).toBe('item-1');
-    expect(preview.conflicts[0]?.line.quantity).toBe(3);
-  });
-
-  it('treats a different unit as a new line', async () => {
-    items.findManyWhere.mockResolvedValue([createItem({ unit: 'kg' })]);
-
-    const preview = await previewAddToShopping(WEEK_START, [createLine({ unit: 'kom' })]);
-
-    expect(preview.newLines).toHaveLength(1);
-    expect(preview.conflicts).toHaveLength(0);
-  });
-
-  it('treats convertible units (g and kg) as the same item', async () => {
-    items.findManyWhere.mockResolvedValue([createItem({ unit: 'g', quantity: 500 })]);
-
-    const preview = await previewAddToShopping(WEEK_START, [createLine({ unit: 'kg', quantity: 0.5 })]);
-
-    expect(preview.conflicts).toHaveLength(1);
-    expect(preview.newLines).toHaveLength(0);
+    expect((await ensureMainShoppingList()).id).toBe('a');
   });
 });
 
@@ -182,7 +141,7 @@ describe('applyAddToShopping', () => {
   });
 
   it('inserts a new item when nothing matches', async () => {
-    await applyAddToShopping('list-1', [createLine()], 'merge');
+    await applyAddToShopping('list-1', [createLine()]);
 
     expect(items.insert).toHaveBeenCalledTimes(1);
     expect(items.update).not.toHaveBeenCalled();
@@ -201,7 +160,7 @@ describe('applyAddToShopping', () => {
   it('merges quantity and source meals onto the existing row', async () => {
     items.findManyWhere.mockResolvedValue([createItem()]);
 
-    await applyAddToShopping('list-1', [createLine()], 'merge');
+    await applyAddToShopping('list-1', [createLine()]);
 
     expect(items.insert).not.toHaveBeenCalled();
     expect(items.update).toHaveBeenCalledTimes(1);
@@ -215,24 +174,19 @@ describe('applyAddToShopping', () => {
   it('converts into the existing row unit when merging', async () => {
     items.findManyWhere.mockResolvedValue([createItem({ unit: 'g', quantity: 500 })]);
 
-    await applyAddToShopping('list-1', [createLine({ unit: 'kg', quantity: 0.5 })], 'merge');
+    await applyAddToShopping('list-1', [createLine({ unit: 'kg', quantity: 0.5 })]);
 
     expect(items.update.mock.calls[0]?.[0]).toMatchObject({ id: 'item-1', quantity: 1000, unit: 'g' });
   });
 
-  it('inserts a separate row when conflict mode is separate', async () => {
-    items.findManyWhere.mockResolvedValue([createItem()]);
+  it('looks at unchecked items of every list, not only the target one', async () => {
+    items.findManyWhere.mockResolvedValue([createItem({ shoppingListId: 'old-week' })]);
 
-    await applyAddToShopping('list-1', [createLine()], 'separate');
+    await applyAddToShopping('list-1', [createLine()]);
 
-    expect(items.update).not.toHaveBeenCalled();
-    expect(items.insert).toHaveBeenCalledTimes(1);
-    expect(items.insert.mock.calls[0]?.[0]).toMatchObject({
-      shoppingListId: 'list-1',
-      ingredientId: 'ing-tomato',
-      quantity: 3,
-      isManual: false,
-    });
+    expect(items.findManyWhere).toHaveBeenCalledWith('is_checked = ?', [0]);
+    expect(items.insert).not.toHaveBeenCalled();
+    expect(items.update.mock.calls[0]?.[0]).toMatchObject({ id: 'item-1', quantity: 5 });
   });
 });
 

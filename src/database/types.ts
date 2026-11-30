@@ -56,7 +56,7 @@ export interface SQLiteMealRow extends SyncableRow {
   meal_plan_id: string;
   date: string;
   meal_type: string;
-  recipe_id: string;
+  recipe_id: string | null;
   servings: number;
   notes: string | null;
   is_cooked: number;

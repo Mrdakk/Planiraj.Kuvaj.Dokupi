@@ -5,20 +5,11 @@ import { tabLabels } from '@/constants/routes';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const tabIcons: Record<string, IconName> = {
-  index: 'calendar-outline',
-  kitchen: 'restaurant-outline',
-  missing: 'alert-circle-outline',
-  shopping: 'cart-outline',
-  more: 'ellipsis-horizontal-outline',
-};
-
-const activeIcons: Record<string, IconName> = {
-  index: 'calendar',
-  kitchen: 'restaurant',
-  missing: 'alert-circle',
-  shopping: 'cart',
-  more: 'ellipsis-horizontal',
+const tabIcons: Record<string, [IconName, IconName]> = {
+  index: ['calendar-outline', 'calendar'],
+  recipes: ['book-outline', 'book'],
+  shopping: ['cart-outline', 'cart'],
+  kitchen: ['restaurant-outline', 'restaurant'],
 };
 
 export default function TabLayout() {
@@ -30,8 +21,8 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.background,
-          borderTopColor: 'transparent',
-          borderTopWidth: 0,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
           elevation: 0,
           shadowOpacity: 0,
           height: layout.tabBarHeight,
@@ -39,23 +30,24 @@ export default function TabLayout() {
           paddingBottom: spacing.md,
         },
         tabBarLabelStyle: {
-          ...typography.caption,
-          fontWeight: '500',
+          ...typography.label,
         },
-        tabBarIcon: ({ focused }) => (
-          <Ionicons
-            name={focused ? activeIcons[route.name] : tabIcons[route.name]}
-            size={24}
-            color={focused ? colors.primary : colors.textMuted}
-          />
-        ),
+        tabBarIcon: ({ focused }) => {
+          const [outline, filled] = tabIcons[route.name] ?? ['ellipse-outline', 'ellipse'];
+          return (
+            <Ionicons
+              name={focused ? filled : outline}
+              size={24}
+              color={focused ? colors.primary : colors.textMuted}
+            />
+          );
+        },
       })}
     >
       <Tabs.Screen name="index" options={{ title: tabLabels.plan }} />
-      <Tabs.Screen name="kitchen" options={{ title: tabLabels.kitchen }} />
-      <Tabs.Screen name="missing" options={{ title: tabLabels.missing }} />
+      <Tabs.Screen name="recipes" options={{ title: tabLabels.recipes }} />
       <Tabs.Screen name="shopping" options={{ title: tabLabels.shopping }} />
-      <Tabs.Screen name="more" options={{ title: tabLabels.more }} />
+      <Tabs.Screen name="kitchen" options={{ title: tabLabels.kitchen }} />
     </Tabs>
   );
 }

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, hit, layout, spacing, typography } from '@/constants/theme';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
@@ -12,19 +12,33 @@ interface ListRowProps {
   trailing?: string;
   trailingColor?: string;
   trailingNode?: ReactNode;
+  /** Non-interactive label at the end of the row, e.g. "Fali 2". */
+  badge?: ReactNode;
+  /** Makes the trailing amount its own tap target (e.g. open a quantity sheet). */
+  onTrailingPress?: () => void;
   dayLabel?: string;
   dateLabel?: string | number;
   checked?: boolean;
+  /**
+   * Shows a checkbox. With a checkbox the whole row toggles it, so a shopper can't miss;
+   * `onPress` then becomes the long press.
+   */
   showCheck?: boolean;
   onPress?: () => void;
-  onEmojiPress?: () => void;
+  onLongPress?: () => void;
   onToggleCheck?: () => void;
   showNew?: boolean;
   highlighted?: boolean;
-  emptyStock?: boolean;
+  /** Greyed out: the item is out of stock. Red is reserved for real problems. */
+  muted?: boolean;
   plain?: boolean;
+  accessibilityHint?: string;
 }
 
+/**
+ * One list row. The emoji is decoration only: it never takes taps, so a tap meant
+ * for the checkbox can't open the emoji picker. Emojis are changed on the item's own screen.
+ */
 export function ListRow({
   emoji,
   title,
@@ -32,28 +46,53 @@ export function ListRow({
   trailing,
   trailingColor = colors.textSecondary,
   trailingNode,
+  badge,
+  onTrailingPress,
   dayLabel,
   dateLabel,
   checked,
   showCheck,
   onPress,
-  onEmojiPress,
+  onLongPress,
   onToggleCheck,
   showNew = false,
   highlighted = false,
-  emptyStock = false,
+  muted = false,
   plain = false,
+  accessibilityHint,
 }: ListRowProps) {
-  return (
+  const rowPress = showCheck ? onToggleCheck : onPress;
+  const rowLongPress = showCheck ? (onLongPress ?? onPress) : onLongPress;
+
+  // Controls at the end sit beside the row's own touch area, never inside it, so screen
+  // readers reach both.
+  const control = trailingNode ? (
+    trailingNode
+  ) : trailing && onTrailingPress ? (
     <Pressable
-      onPress={onPress}
-      disabled={!onPress}
+      onPress={onTrailingPress}
+      hitSlop={hit.slop}
+      accessibilityRole="button"
+      accessibilityLabel={`Promeni količinu: ${title}, ${trailing}`}
+      style={({ pressed }) => [styles.trailingButton, pressed && styles.pressed]}
+    >
+      <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
+    </Pressable>
+  ) : null;
+
+  return (
+    <View style={[styles.row, plain ? styles.plain : null, highlighted ? styles.highlighted : null]}>
+    <Pressable
+      onPress={rowPress}
+      onLongPress={rowLongPress}
+      disabled={!rowPress && !rowLongPress}
+      accessibilityRole={showCheck ? 'checkbox' : rowPress ? 'button' : undefined}
+      accessibilityState={showCheck ? { checked: !!checked } : undefined}
+      accessibilityLabel={showCheck ? title : undefined}
+      accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
-        styles.row,
-        plain ? styles.plain : null,
-        highlighted ? styles.highlighted : null,
-        emptyStock ? styles.emptyStock : null,
-        pressed && onPress ? styles.pressed : null,
+        styles.main,
+        pressed && (rowPress || rowLongPress) ? styles.pressed : null,
       ]}
     >
       {dayLabel != null ? (
@@ -64,43 +103,25 @@ export function ListRow({
       ) : null}
 
       {showCheck ? (
-        <Pressable
-          onPress={(event: GestureResponderEvent) => {
-            event.stopPropagation();
-            onToggleCheck?.();
-          }}
-          style={styles.check}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: !!checked }}
-          accessibilityLabel={title}
-        >
+        <View style={styles.check}>
           <Ionicons
             name={checked ? 'checkbox' : 'square-outline'}
-            size={22}
+            size={26}
             color={checked ? colors.primary : colors.textMuted}
           />
-        </Pressable>
+        </View>
       ) : null}
 
-      {onEmojiPress ? (
-        <Pressable
-          onPress={(event: GestureResponderEvent) => {
-            event.stopPropagation();
-            onEmojiPress();
-          }}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={`Promeni ikonicu za ${title}`}
-        >
-          <EmojiBadge emoji={emoji} size={44} name={title} />
-        </Pressable>
-      ) : (
-        <EmojiBadge emoji={emoji} size={44} name={title} />
-      )}
+      <View style={muted ? styles.mutedBadge : null}>
+        <EmojiBadge emoji={emoji} size={layout.listEmoji} name={title} />
+      </View>
 
       <View style={styles.body}>
         <View style={styles.titleRow}>
-          <Text style={[styles.title, checked && styles.checked]} numberOfLines={1}>
+          <Text
+            style={[styles.title, muted && styles.mutedTitle, checked && styles.checked]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
           {showNew ? <NewBadge /> : null}
@@ -112,14 +133,14 @@ export function ListRow({
         ) : null}
       </View>
 
-      {trailingNode ? (
-        <Pressable onPress={(event: GestureResponderEvent) => event.stopPropagation()}>
-          {trailingNode}
-        </Pressable>
-      ) : trailing ? (
+      {badge}
+
+      {!control && trailing ? (
         <Text style={[styles.trailing, { color: trailingColor }]}>{trailing}</Text>
       ) : null}
     </Pressable>
+    {control ? <View style={styles.control}>{control}</View> : null}
+    </View>
   );
 }
 
@@ -128,6 +149,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
+  },
+  control: {
+    paddingRight: spacing.md,
+  },
+  main: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 60,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
     gap: spacing.md,
@@ -141,8 +172,8 @@ const styles = StyleSheet.create({
   plain: {
     backgroundColor: 'transparent',
   },
-  emptyStock: {
-    backgroundColor: colors.dangerSoft,
+  mutedBadge: {
+    opacity: 0.5,
   },
   dayCol: {
     width: layout.dayColumnWidth,
@@ -151,7 +182,6 @@ const styles = StyleSheet.create({
   dayText: {
     ...typography.caption,
     color: colors.textMuted,
-    letterSpacing: 0.4,
   },
   dateText: {
     ...typography.caption,
@@ -160,13 +190,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxs,
   },
   check: {
-    width: hit.min,
-    height: hit.min,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: -spacing.sm,
-    marginLeft: -spacing.sm,
-    marginRight: -spacing.md,
   },
   body: {
     flex: 1,
@@ -184,6 +210,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  mutedTitle: {
+    color: colors.textMuted,
+    fontWeight: '500',
+  },
   checked: {
     textDecorationLine: 'line-through',
     color: colors.textMuted,
@@ -194,9 +224,15 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: spacing.xxs,
   },
+  trailingButton: {
+    minHeight: hit.min - spacing.sm,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    borderRadius: spacing.sm,
+    backgroundColor: colors.surfaceAlt,
+  },
   trailing: {
     ...typography.bodySmall,
     fontWeight: '600',
-    marginLeft: spacing.sm,
   },
 });

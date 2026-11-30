@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography, spacing, layout } from '@/constants/theme';
@@ -10,6 +11,8 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { Input } from '@/components/ui/Input';
+import { StatusPill } from '@/components/ui/StockPill';
+import { sameIngredientKey } from '@/constants/ingredientEmojis';
 import { IngredientEditActions } from '@/features/ingredients/IngredientEditActions';
 import { IngredientPickerSheet } from '@/features/ingredients/IngredientPickerSheet';
 import { IngredientRenameSheet } from '@/features/ingredients/IngredientRenameSheet';
@@ -27,24 +30,38 @@ export default function ImportRecipeScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: ingredients } = useIngredients();
-  const [mode, setMode] = useState<'Link' | 'Tekst'>('Link');
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<'Link' | 'Tekst'>(params.mode === 'text' ? 'Tekst' : 'Link');
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<ImportedRecipe | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+
+  // A link copied in another app (TikTok, a site) is filled in for you.
+  useEffect(() => {
+    if (mode !== 'Link') return;
+    let active = true;
+    Clipboard.getStringAsync()
+      .then((text) => {
+        const value = text.trim();
+        if (active && /^https?:\/\/\S+$/i.test(value)) setUrl((current) => current || value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [mode]);
 
   const selected = preview && selectedIndex !== null ? preview.ingredients[selectedIndex] : null;
 
   const handleRead = async () => {
     setLoading(true);
     setPreview(null);
-    setEditing(false);
     setSelectedIndex(null);
     try {
       const imported =
@@ -114,19 +131,6 @@ export default function ImportRecipeScreen() {
       <Stack.Screen
         options={{
           title: 'Uvoz recepta',
-          headerRight: preview
-            ? () => (
-                <Pressable
-                  onPress={() => {
-                    setEditing((value) => !value);
-                    setSelectedIndex(null);
-                  }}
-                  style={{ marginRight: spacing.md }}
-                >
-                  <Text style={styles.editText}>{editing ? 'Pregled' : 'Uredi'}</Text>
-                </Pressable>
-              )
-            : undefined,
         }}
       />
       {preview ? (
@@ -149,6 +153,7 @@ export default function ImportRecipeScreen() {
           {preview.ingredients.map((item, index) => {
             const linked = ingredients?.find((row) => row.id === item.linkToIngredientId);
             const name = displayIngredientName(item.rawName || linked?.name);
+            const exists = !!linked || !!ingredients?.some((row) => sameIngredientKey(row.name, item.rawName ?? ''));
             const card = (
               <Card tone="bone" style={styles.ingredientCard}>
                 <View style={styles.ingredientRow}>
@@ -164,8 +169,9 @@ export default function ImportRecipeScreen() {
                     </Text>
                     {item.notes ? <Text style={styles.note}>{item.notes}</Text> : null}
                   </View>
+                  <StatusPill label={exists ? 'Postoji' : 'Novo'} tone={exists ? 'ok' : 'neutral'} />
                 </View>
-                {editing && selectedIndex === index ? (
+                {selectedIndex === index ? (
                   <IngredientEditActions
                     onRename={() => setRenameOpen(true)}
                     onLink={() => setPickerOpen(true)}
@@ -173,9 +179,6 @@ export default function ImportRecipeScreen() {
                 ) : null}
               </Card>
             );
-            if (!editing) {
-              return <View key={`${item.sourceName ?? item.rawName}-${index}`}>{card}</View>;
-            }
             return (
               <Pressable
                 key={`${item.sourceName ?? item.rawName}-${index}`}
@@ -206,7 +209,6 @@ export default function ImportRecipeScreen() {
               title="Otkaži"
               onPress={() => {
                 setPreview(null);
-                setEditing(false);
                 setSelectedIndex(null);
               }}
               variant="secondary"

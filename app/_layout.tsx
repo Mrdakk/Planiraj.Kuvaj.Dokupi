@@ -4,7 +4,12 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { recategorizeIngredients } from '@/features/ingredients/recategorize';
+import { invalidateAfterPantryChange } from '@/hooks/invalidate';
+import { useReminders } from '@/hooks/useReminders';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ToastProvider } from '@/components/ui/Toast';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
@@ -102,16 +107,23 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <AppShell />
-        <StatusBar style="dark" />
-      </QueryClientProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <AppShell />
+          </ToastProvider>
+          <StatusBar style="dark" />
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   blocking: {
     flex: 1,
     backgroundColor: colors.background,
@@ -120,6 +132,14 @@ const styles = StyleSheet.create({
 
 function AppShell() {
   useAutoSync();
+  useReminders();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    recategorizeIngredients()
+      .then((changed) => (changed > 0 ? invalidateAfterPantryChange(queryClient) : undefined))
+      .catch((error) => console.warn('Kategorije nisu ispravljene', error));
+  }, [queryClient]);
 
   return (
     <Stack
@@ -137,20 +157,15 @@ function AppShell() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="recipes/index" options={{ title: 'Recepti' }} />
       <Stack.Screen name="recipes/import" options={{ title: 'Uvoz recepta' }} />
       <Stack.Screen name="recipes/create" options={{ title: 'Novi recept' }} />
       <Stack.Screen name="recipes/edit/[id]" options={{ title: 'Izmeni recept' }} />
-      <Stack.Screen name="recipes/add-to-plan/[id]" options={{ title: 'Dodaj u plan' }} />
-      <Stack.Screen name="favorites" options={{ title: 'Omiljeni recepti' }} />
-      <Stack.Screen name="history" options={{ title: 'Istorija' }} />
       <Stack.Screen name="settings" options={{ title: 'Podešavanja' }} />
-      <Stack.Screen name="meals/create" options={{ title: 'Dodaj obrok' }} />
+      <Stack.Screen name="meals/cook/[id]" options={{ title: 'Kuvanje' }} />
       <Stack.Screen name="meals/edit/[id]" options={{ title: 'Izmeni obrok' }} />
       <Stack.Screen name="pantry/[id]" options={{ title: 'Namirnica' }} />
+      <Stack.Screen name="pantry/check" options={{ title: 'Provera kuhinje' }} />
       <Stack.Screen name="pantry/create" options={{ title: 'Dodaj namirnicu' }} />
-      <Stack.Screen name="shopping/create" options={{ title: 'Dodaj stavku' }} />
-      <Stack.Screen name="shopping/[id]" options={{ title: 'Izmeni stavku' }} />
     </Stack>
   );
 }

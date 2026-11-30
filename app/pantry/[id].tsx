@@ -2,10 +2,9 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Picker } from '@react-native-picker/picker';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import { colors, typography, spacing, borderRadius } from '@/constants/theme';
+import { colors, typography, spacing, borderRadius, hit } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { DateField } from '@/components/ui/DateField';
@@ -15,6 +14,9 @@ import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { AppSheet } from '@/components/ui/AppSheet';
 import { ListRow } from '@/components/ui/ListRow';
 import { ToggleRow } from '@/components/ui/ToggleRow';
+import { UnitPicker } from '@/components/ui/UnitPicker';
+import { ActionMenuSheet } from '@/components/ui/ActionMenuSheet';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
   usePantryItem,
   usePantryItems,
@@ -22,8 +24,9 @@ import {
   useDeletePantryItem,
 } from '@/hooks/usePantryItems';
 import { useIngredients, useUpdateIngredient } from '@/hooks/useIngredients';
-import { allUnits, type Unit } from '@/constants/units';
-import { formatEditableQuantity, parseStockQuantity } from '@/lib/formatQuantity';
+import { gramsPerUnit } from '@/constants/ingredientKnowledge';
+import { unitTypeMap, type Unit } from '@/constants/units';
+import { formatEditableQuantity, parsePositiveQuantity, parseStockQuantity } from '@/lib/formatQuantity';
 import { errorMessage } from '@/lib/errorMessage';
 import { displayIngredientName, ingredientMatchesSearch } from '@/lib/ingredientNames';
 import { getIngredientEmoji } from '@/constants/emojis';
@@ -32,6 +35,11 @@ import { linkIngredients, linkableIngredients } from '@/features/ingredients/lin
 import { isPresenceInStock, presenceQuantity, tracksPresence } from '@/features/pantry/presence';
 import { invalidateAfterPantryChange } from '@/hooks/invalidate';
 import type { Ingredient } from '@/types';
+
+const TRACK_OPTIONS = [
+  { value: 'amount', label: 'Količinu' },
+  { value: 'presence', label: 'Samo imam/nemam' },
+] as const;
 
 export default function PantryItemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,8 +59,10 @@ export default function PantryItemDetailScreen() {
   const [notes, setNotes] = useState('');
   const [trackPresence, setTrackPresence] = useState(false);
   const [inStock, setInStock] = useState(true);
+  const [pieceGrams, setPieceGrams] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [pendingAbsorb, setPendingAbsorb] = useState<Ingredient | null>(null);
   const [linking, setLinking] = useState(false);
@@ -83,6 +93,7 @@ export default function PantryItemDetailScreen() {
   useEffect(() => {
     if (!ingredient) return;
     setTrackPresence(tracksPresence(ingredient));
+    setPieceGrams(ingredient.pieceGrams ? formatEditableQuantity(ingredient.pieceGrams) : '');
   }, [ingredient?.id, ingredient?.trackPresence]);
 
   const parsedQuantity = parseStockQuantity(quantity);
@@ -102,10 +113,15 @@ export default function PantryItemDetailScreen() {
         notes: notes.trim() || null,
         updatedAt: new Date().toISOString(),
       });
-      if (ingredient && tracksPresence(ingredient) !== trackPresence) {
+      const nextPiece = parsePositiveQuantity(pieceGrams);
+      if (
+        ingredient &&
+        (tracksPresence(ingredient) !== trackPresence || (ingredient.pieceGrams ?? null) !== nextPiece)
+      ) {
         await updateIngredient.mutateAsync({
           ...ingredient,
           trackPresence,
+          pieceGrams: nextPiece,
           updatedAt: new Date().toISOString(),
         });
       }
@@ -168,7 +184,22 @@ export default function PantryItemDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={screenOptions} />
+      <Stack.Screen
+        options={{
+          ...screenOptions,
+          headerRight: () => (
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              hitSlop={hit.slop}
+              accessibilityRole="button"
+              accessibilityLabel="Još radnji"
+              style={{ minWidth: hit.min, minHeight: hit.min, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <Pressable
@@ -190,12 +221,14 @@ export default function PantryItemDetailScreen() {
           ) : null}
         </View>
 
-        <ToggleRow
-          label="Ne brojim količinu"
-          subtitle="Samo znam da li je imam ili ne."
-          value={trackPresence}
-          onValueChange={setTrackPresence}
-        />
+        <View>
+          <Text style={styles.label}>Pratim</Text>
+          <SegmentedControl
+            options={TRACK_OPTIONS}
+            value={trackPresence ? 'presence' : 'amount'}
+            onChange={(value) => setTrackPresence(value === 'presence')}
+          />
+        </View>
 
         {trackPresence ? (
           <ToggleRow label="Imam" value={inStock} onValueChange={setInStock} />
@@ -211,16 +244,23 @@ export default function PantryItemDetailScreen() {
               />
             </View>
             <View style={styles.half}>
-              <Text style={styles.label}>Jedinica</Text>
-              <View style={styles.pickerContainer}>
-                <Picker dropdownIconColor={colors.text} style={{ color: colors.text }} selectedValue={unit} onValueChange={(value) => setUnit(value as Unit)}>
-                  {allUnits.map((u) => (
-                    <Picker.Item color={colors.text} key={u} label={u} value={u} />
-                  ))}
-                </Picker>
-              </View>
+              <UnitPicker value={unit} onChange={setUnit} />
             </View>
           </View>
+        )}
+
+        {trackPresence || unitTypeMap[unit] === 'volume' ? null : (
+          <Input
+            label="Težina jednog komada (g)"
+            value={pieceGrams}
+            onChangeText={setPieceGrams}
+            keyboardType="decimal-pad"
+            placeholder={
+              gramsPerUnit(ingredient?.name ?? '', 'kom') !== null
+                ? `prosečno ${gramsPerUnit(ingredient?.name ?? '', 'kom')}`
+                : 'nije poznata'
+            }
+          />
         )}
 
         <DateField
@@ -244,17 +284,24 @@ export default function PantryItemDetailScreen() {
           loading={saving}
           disabled={!!quantityError}
         />
-        {otherIngredients.length > 0 ? (
-          <Button title="Poveži namirnice" onPress={() => setPickerOpen(true)} variant="secondary" />
-        ) : null}
-        <Button title="Obriši namirnicu" onPress={handleDelete} variant="danger" />
       </ScrollView>
+      <ActionMenuSheet
+        visible={menuOpen}
+        title={name}
+        onClose={() => setMenuOpen(false)}
+        actions={[
+          ...(otherIngredients.length > 0
+            ? [{ label: 'Spoji duplikat', icon: 'git-merge-outline' as const, onPress: () => setPickerOpen(true) }]
+            : []),
+          { label: 'Obriši namirnicu', icon: 'trash-outline' as const, onPress: handleDelete, destructive: true },
+        ]}
+      />
 
       <AppSheet
         visible={pickerOpen}
         onClose={closePicker}
-        title="Poveži namirnice"
-        subtitle="Izaberi namirnicu koja nestaje. Recepti će koristiti ovu."
+        title="Spoji duplikat"
+        subtitle="Izaberi duplikat koji nestaje. Recepti će koristiti ovu namirnicu."
         icon="git-merge-outline"
         scrollable={false}
       >
@@ -304,9 +351,9 @@ export default function PantryItemDetailScreen() {
 
       <ConfirmSheet
         visible={pendingAbsorb !== null}
-        title="Poveži namirnice"
+        title="Spoji duplikat"
         message={`${absorbName} nestaje. Recepti će koristiti ${name}.`}
-        confirmLabel="Poveži"
+        confirmLabel="Spoji"
         variant="warning"
         loading={linking}
         onConfirm={handleLink}

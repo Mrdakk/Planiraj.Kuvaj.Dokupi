@@ -4,6 +4,7 @@ import {
   normalizeDisplayName,
   parseJoinPayload,
   parseJoinUrl,
+  recoveryText,
   resolveMemberJoin,
   shouldSeedKitchen,
 } from '../membership';
@@ -19,11 +20,26 @@ describe('normalizeDisplayName', () => {
   });
 });
 
+describe('recoveryText', () => {
+  it('holds the name and code needed to get back in', () => {
+    const token = '11111111-1111-1111-1111-111111111111';
+    const text = recoveryText('Mama Ana', token);
+    expect(text).toContain('Ime: Mama Ana');
+    const line = text.split('\n').find((row) => row.startsWith('Kod: ')) ?? '';
+    expect(parseJoinPayload(line.replace('Kod: ', ''))).toBe(token);
+  });
+});
+
 describe('join URL', () => {
+  it('still accepts a QR code from before the rename', () => {
+    const token = '11111111-1111-1111-1111-111111111111';
+    expect(parseJoinUrl(`planirajkuvajkupi://join/${token}`)).toBe(token);
+  });
+
   it('builds and parses the household join token', () => {
     const token = '11111111-1111-1111-1111-111111111111';
     const url = buildJoinUrl(token);
-    expect(url).toBe(`planirajkuvajkupi://join/${token}`);
+    expect(url).toBe(`planirajkuvajdokupi://join/${token}`);
     expect(parseJoinUrl(url)).toBe(token);
   });
 

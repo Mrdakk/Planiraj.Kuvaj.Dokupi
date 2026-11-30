@@ -12,6 +12,7 @@ import { Picker } from '@react-native-picker/picker';
 import { Button } from '@/components/ui/Button';
 import { ChipToggleRow } from '@/components/ui/ChipRow';
 import { Input } from '@/components/ui/Input';
+import { ToggleRow } from '@/components/ui/ToggleRow';
 import { Card } from '@/components/ui/Card';
 import { allUnits, type Unit } from '@/constants/units';
 import { dishTypes, mealTypes, type DishType, type MealType } from '@/constants/categories';
@@ -73,6 +74,7 @@ export function RecipeForm({
             quantity: formatEditableQuantity(i.quantity),
             unit: i.unit,
             notes: i.notes ?? '',
+            optional: i.optional ?? false,
           };
         }),
       };
@@ -329,6 +331,13 @@ export function RecipeForm({
               value={ingredient.notes}
               onChangeText={(text) => updateIngredient(index, 'notes', text)}
               placeholder="npr. bez kostiju"
+            />
+
+            <ToggleRow
+              label="Po želji"
+              subtitle="Ne računa se u „fali“ i ne skida se iz kuhinje."
+              value={!!ingredient.optional}
+              onValueChange={(optional) => patchIngredient(index, { optional })}
             />
 
             <Pressable onPress={() => removeIngredient(index)} style={styles.removeButton}>

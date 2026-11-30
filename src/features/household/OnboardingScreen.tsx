@@ -11,9 +11,10 @@ import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useAppStore } from '@/store/appStore';
 import { createHousehold, joinHousehold } from './service';
+import { StarterRecipesScreen } from './StarterRecipesScreen';
 import { parseJoinPayload } from './membership';
 
-type Step = 'name' | 'choice' | 'scan';
+type Step = 'name' | 'choice' | 'scan' | 'starter';
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -77,7 +78,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     setError(null);
     try {
       await createHousehold(name);
-      onComplete();
+      setStep('starter');
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : 'Kreiranje porodice nije uspelo.');
     } finally {
@@ -119,6 +120,10 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       setChecking(false);
     }
   };
+
+  if (step === 'starter') {
+    return <StarterRecipesScreen onDone={onComplete} />;
+  }
 
   if (blocker && step !== 'name') {
     return (
@@ -214,7 +219,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               onChangeText={setManualCode}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="UUID ili planirajkuvajkupi://join/…"
+              placeholder="UUID ili planirajkuvajdokupi://join/…"
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button

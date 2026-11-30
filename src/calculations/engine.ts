@@ -1,4 +1,5 @@
 import { convertQuantity, isUnitCompatible, unitTypeMap, type Unit } from '@/constants/units';
+import { convertAmount, gramsPerUnit } from '@/constants/ingredientKnowledge';
 import { categoryToStoreSection } from '@/constants/categories';
 import { canonicalIngredientName, ingredientNameKey } from '@/lib/ingredientNames';
 import type { Ingredient, Meal, PantryItem, Recipe, RecipeIngredient, UUID } from '@/types';
@@ -84,7 +85,7 @@ export function calculate(input: CalculationInput): CalculationOutput {
 
   for (const meal of input.meals) {
     if (meal.isCooked) continue;
-    const recipe = recipeById.get(meal.recipeId);
+    const recipe = meal.recipeId ? recipeById.get(meal.recipeId) : undefined;
     if (!recipe) continue;
 
     const recipeIngredients = input.recipeIngredients.filter(
@@ -92,6 +93,7 @@ export function calculate(input: CalculationInput): CalculationOutput {
     );
 
     for (const ri of recipeIngredients) {
+      if (ri.optional) continue;
       const representative = representativeIngredient(input.ingredients, ri.ingredientId);
       if (!representative) continue;
 
@@ -121,9 +123,11 @@ export function calculate(input: CalculationInput): CalculationOutput {
 
   const results: CalculationResult[] = [];
 
-  for (const [ingredientId, requirements] of requiredByUnit.entries()) {
+  for (const [ingredientId, rawRequirements] of requiredByUnit.entries()) {
     const ingredient = ingredientById.get(ingredientId);
     if (!ingredient) continue;
+    const pieces = (unit: Unit) => gramsPerUnit(ingredient.name, unit, ingredient.pieceGrams);
+    const requirements = mergePiecesIntoWeight(rawRequirements, pieces);
 
     const ids = memberIdsFor(input.ingredients, ingredient);
     const pantryForIngredient = input.pantryItems.filter((p) => ids.has(p.ingredientId));
@@ -140,7 +144,7 @@ export function calculate(input: CalculationInput): CalculationOutput {
         ingredient.defaultUnit
       );
       const requiredQuantity = sumConvertible(bucket, canonicalUnit);
-      const availableQuantity = sumPantry(pantryForIngredient, canonicalUnit);
+      const availableQuantity = sumPantry(pantryForIngredient, canonicalUnit, pieces);
       let missingQuantity = Math.max(0, requiredQuantity - availableQuantity);
       let isMissing = missingQuantity > 0;
       if (presenceTracked) {
@@ -196,7 +200,8 @@ export function calculate(input: CalculationInput): CalculationOutput {
     const ids = memberIdsFor(input.ingredients, representative);
     const availableQuantity = sumPantry(
       input.pantryItems.filter((p) => ids.has(p.ingredientId)),
-      representative.defaultUnit
+      representative.defaultUnit,
+      () => null
     );
     seenPresenceKeys.add(key);
     if (availableQuantity > 0) continue;
@@ -252,6 +257,33 @@ function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
   return groups;
 }
 
+/**
+ * When recipes ask for the same ingredient both by piece and by weight, everything goes
+ * to grams. Two separate rows would each count the whole kitchen and hide what is missing.
+ */
+function mergePiecesIntoWeight<
+  T extends { unit: Unit; quantity: number; meals: MealBreakdown[] },
+>(requirements: T[], pieces: (unit: Unit) => number | null): T[] {
+  const buckets = new Set(requirements.map((r) => unitBucket(r.unit)));
+  if (buckets.size < 2) return requirements;
+  const canWeigh = (unit: Unit) => convertAmount(1, unit, 'g', pieces) !== null;
+  if (requirements.filter((r) => canWeigh(r.unit)).length < 2) return requirements;
+  return requirements.map((r) =>
+    canWeigh(r.unit)
+      ? {
+          ...r,
+          unit: 'g' as Unit,
+          quantity: convertAmount(r.quantity, r.unit, 'g', pieces) ?? r.quantity,
+          meals: r.meals.map((meal) => ({
+            ...meal,
+            unit: 'g' as Unit,
+            quantity: convertAmount(meal.quantity, meal.unit, 'g', pieces) ?? meal.quantity,
+          })),
+        }
+      : r
+  );
+}
+
 function chooseCanonicalUnit(units: Unit[], defaultUnit: Unit): Unit {
   const unique = Array.from(new Set(units));
   if (unique.length === 1) return unique[0];
@@ -293,13 +325,17 @@ function sumConvertible(
   return total;
 }
 
-function sumPantry(pantryItems: PantryItem[], targetUnit: Unit): number {
+function sumPantry(
+  pantryItems: PantryItem[],
+  targetUnit: Unit,
+  pieces: (unit: Unit) => number | null
+): number {
   let total = 0;
   for (const item of pantryItems) {
     if (item.unit === targetUnit) {
       total += item.quantity;
     } else {
-      const converted = convertQuantity(item.quantity, item.unit, targetUnit);
+      const converted = convertAmount(item.quantity, item.unit, targetUnit, pieces);
       if (converted !== null) {
         total += converted;
       }

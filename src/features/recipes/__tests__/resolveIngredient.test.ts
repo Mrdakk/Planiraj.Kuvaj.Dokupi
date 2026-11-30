@@ -69,8 +69,16 @@ describe('resolveOrCreateIngredient category', () => {
     expect(result.isNew).toBe(true);
   });
 
-  it('keeps Ostalo when no category is passed', async () => {
+  it('guesses the category from the name when none is passed', async () => {
     await resolveOrCreateIngredient('So', 'kašičica');
+
+    expect(ingredients.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'Začini' })
+    );
+  });
+
+  it('keeps Ostalo when the name is unknown', async () => {
+    await resolveOrCreateIngredient('Nešto retko', 'kom');
 
     expect(ingredients.insert).toHaveBeenCalledWith(
       expect.objectContaining({ category: 'Ostalo' })

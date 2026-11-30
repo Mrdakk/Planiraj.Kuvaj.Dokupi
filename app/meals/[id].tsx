@@ -1,288 +1,74 @@
-import { useRef, useState } from 'react';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import {
-  StyleSheet,
-  Text,
-  View,
-  Pressable,
-  ScrollView,
-} from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, typography, spacing, borderRadius, layout } from '@/constants/theme';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ChipRow } from '@/components/ui/ChipRow';
-import { DateField } from '@/components/ui/DateField';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { EmojiBadge } from '@/components/ui/EmojiBadge';
-import { Input } from '@/components/ui/Input';
+import { ActionMenuSheet, type MenuAction } from '@/components/ui/ActionMenuSheet';
 import { AppSheet, SheetFooter } from '@/components/ui/AppSheet';
+import { Button } from '@/components/ui/Button';
+import { ChipRow } from '@/components/ui/ChipRow';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
-import { ToggleRow } from '@/components/ui/ToggleRow';
-import { getIngredientEmoji, getRecipeEmoji } from '@/constants/emojis';
-import { useIngredientEmojiEditor } from '@/features/ingredients/IngredientEmojiSheet';
+import { DateField } from '@/components/ui/DateField';
+import { EmojiBadge } from '@/components/ui/EmojiBadge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Input } from '@/components/ui/Input';
+import { SkeletonList } from '@/components/ui/SkeletonList';
+import { Stepper } from '@/components/ui/Stepper';
+import { useToast } from '@/components/ui/Toast';
+import { mealTypes, type MealType } from '@/constants/categories';
+import { getRecipeEmoji } from '@/constants/emojis';
+import { colors, hit, layout, radii, spacing, typography } from '@/constants/theme';
+import { buildMealCookView } from '@/features/cooking/cookView';
+import { CookMealSheet } from '@/features/cooking/CookMealSheet';
+import { IngredientStockList, useIngredientStock } from '@/features/cooking/IngredientStockList';
+import { unconsumeMeal } from '@/features/cooking/service';
+import { canDeleteMeal, copyMeal, deleteMeal, isPastDay } from '@/features/planner/service';
+import { invalidateAfterMealChange } from '@/hooks/invalidate';
+import { useHousehold } from '@/hooks/useHousehold';
+import { useIngredients } from '@/hooks/useIngredients';
 import { useMeal } from '@/hooks/useMealPlans';
 import { useRecipe } from '@/hooks/useRecipes';
-import { useIngredients } from '@/hooks/useIngredients';
-import { copyMeal, moveMeal, deleteMeal, canDeleteMeal, isPastDay } from '@/features/planner/service';
-import { consumeMeal, buildConsumptionPreview, unconsumeMeal } from '@/features/cooking/service';
-import { buildMealCookView } from '@/features/cooking/cookView';
-import type { ConsumptionPreviewItem } from '@/features/cooking/service';
-import { formatAmount, formatQuantity, parseQuantity } from '@/lib/formatQuantity';
+import { nowISO } from '@/database/repository';
+import { formatShortDay, todayISO } from '@/lib/dates';
 import { formatServings } from '@/lib/formatServings';
-import { displayIngredientName } from '@/lib/ingredientNames';
-import { formatDisplayDate, isCreatedToday, todayISO } from '@/lib/dates';
-import { NewBadge } from '@/components/ui/NewBadge';
-import { invalidateAfterMealChange } from '@/hooks/invalidate';
-import { mealTypes, type MealType } from '@/constants/categories';
+import { mealRepository } from '@/services/repositories';
 
 export default function MealDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const showToast = useToast();
   const { data: meal, isLoading } = useMeal(id);
   const { data: recipe, isLoading: recipeLoading } = useRecipe(meal?.recipeId ?? '');
   const { data: ingredients } = useIngredients();
-  const { editIngredientEmoji, ingredientEmojiSheet } = useIngredientEmojiEditor();
+  const { data: stock } = useIngredientStock(meal?.recipeId, recipe?.baseServings ?? 1, meal?.servings ?? 1);
 
-  const [preview, setPreview] = useState<ConsumptionPreviewItem[] | null>(null);
-  const [pendingPresence, setPendingPresence] = useState<ConsumptionPreviewItem[]>([]);
-  const [presenceChecks, setPresenceChecks] = useState<
-    { ingredientId: string; ingredientName: string; stillHave: boolean }[] | null
-  >(null);
-  const countedOverrides = useRef(new Map<string, number>());
-  const [partialItem, setPartialItem] = useState<ConsumptionPreviewItem | null>(null);
-  const [partialQuantity, setPartialQuantity] = useState('');
-  const [relocateMode, setRelocateMode] = useState<'copy' | 'move' | null>(null);
-  const [targetDate, setTargetDate] = useState('');
-  const [targetMealType, setTargetMealType] = useState<MealType>('Ručak');
-  const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { members, nameOf } = useHousehold();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cookPickerOpen, setCookPickerOpen] = useState(false);
+  const [cookOpen, setCookOpen] = useState(false);
   const [confirmUncook, setConfirmUncook] = useState(false);
-  const [notice, setNotice] = useState<{
-    title: string;
-    message: string;
-    tone: 'success' | 'danger';
-    leaveAfter: boolean;
-  } | null>(null);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const [targetDate, setTargetDate] = useState('');
+  const [targetType, setTargetType] = useState<MealType>('Ručak');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const ingredientById = new Map(ingredients?.map((item) => [item.id, item]) ?? []);
+  const refresh = () => invalidateAfterMealChange(queryClient, id);
 
-  const invalidateMealData = () => invalidateAfterMealChange(queryClient, id);
-
-  const showError = (title: string, err: unknown) =>
-    setNotice({
-      title,
-      message: err instanceof Error ? err.message : 'Pokušaj ponovo.',
-      tone: 'danger',
-      leaveAfter: false,
-    });
-
-  const handleCook = async () => {
-    if (!meal || !recipe || busy || meal.isCooked) return;
-    const names = new Map<string, string>();
-    for (const item of recipe.ingredients) {
-      if (item.ingredientName?.trim()) {
-        names.set(item.ingredientId, item.ingredientName.trim());
-      }
-    }
-    for (const [id, ingredient] of ingredientById) {
-      if (!names.has(id) && ingredient.name.trim()) {
-        names.set(id, ingredient.name.trim());
-      }
-    }
-    let previewResult;
-    try {
-      previewResult = await buildConsumptionPreview(meal, recipe.baseServings, names);
-    } catch (err) {
-      showError('Kuvanje nije uspelo', err);
-      return;
-    }
-    const counted = previewResult.items.filter((item) => !item.trackPresence);
-    const presence = previewResult.items.filter((item) => item.trackPresence);
-    countedOverrides.current = new Map();
-    if (counted.length > 0) {
-      setPendingPresence(presence);
-      setPreview(counted);
-      return;
-    }
-    if (presence.length > 0) {
-      setPresenceChecks(
-        presence.map((item) => ({
-          ingredientId: item.ingredientId,
-          ingredientName: item.ingredientName,
-          stillHave: true,
-        }))
-      );
-      return;
-    }
-    await finishCook();
-  };
-
-  const finishCook = async (presenceStillHave?: Map<string, boolean>) => {
-    if (!meal || !recipe || busy) return;
-    setBusy(true);
-    try {
-      await consumeMeal({
-        meal,
-        recipeBaseServings: recipe.baseServings,
-        overrides: countedOverrides.current,
-        presenceStillHave,
-      });
-      setPreview(null);
-      setPresenceChecks(null);
-      setPendingPresence([]);
-      await invalidateMealData();
-      router.back();
-    } catch (err) {
-      setPreview(null);
-      setPresenceChecks(null);
-      showError('Kuvanje nije uspelo', err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirmCook = async () => {
-    if (!preview || busy) return;
-    countedOverrides.current = new Map(preview.map((item) => [item.ingredientId, item.willConsume]));
-    if (pendingPresence.length > 0) {
-      setPreview(null);
-      setPresenceChecks(
-        pendingPresence.map((item) => ({
-          ingredientId: item.ingredientId,
-          ingredientName: item.ingredientName,
-          stillHave: true,
-        }))
-      );
-      return;
-    }
-    await finishCook();
-  };
-
-  const confirmPresence = async () => {
-    if (!presenceChecks) return;
-    await finishCook(
-      new Map(presenceChecks.map((item) => [item.ingredientId, item.stillHave]))
-    );
-  };
-
-  const handlePartial = () => {
-    if (!partialItem) return;
-    const quantity = Math.max(0, parseQuantity(partialQuantity));
-    setPreview(
-      (current) =>
-        current?.map((item) =>
-          item.ingredientId === partialItem.ingredientId
-            ? { ...item, willConsume: Math.min(quantity, item.available || quantity) }
-            : item
-        ) ?? null
-    );
-    setPartialItem(null);
-    setPartialQuantity('');
-  };
-
-  const openRelocate = (mode: 'copy' | 'move') => {
-    if (!meal) return;
-    const today = todayISO();
-    setTargetDate(isPastDay(meal.date, today) ? today : meal.date);
-    setTargetMealType(meal.mealType);
-    setRelocateMode(mode);
-  };
-
-  const confirmRelocate = async () => {
-    if (!meal || !targetDate || !relocateMode) return;
-    const unchanged = targetDate === meal.date && targetMealType === meal.mealType;
-    if (relocateMode === 'move' && unchanged) {
-      setRelocateMode(null);
-      return;
-    }
-
-    setBusy(true);
-    try {
-      if (relocateMode === 'copy') {
-        await copyMeal(meal, targetDate, targetMealType);
-        await invalidateMealData();
-        setRelocateMode(null);
-        setNotice({
-          title: 'Obrok kopiran',
-          message: `Kopija je na ${formatDisplayDate(targetDate)} · ${targetMealType}.`,
-          tone: 'success',
-          leaveAfter: false,
-        });
-        return;
-      }
-
-      await moveMeal(meal, targetDate, targetMealType);
-      await invalidateMealData();
-      setRelocateMode(null);
-      setNotice({
-        title: 'Obrok pomeren',
-        message: `Sada je na ${formatDisplayDate(targetDate)} · ${targetMealType}.`,
-        tone: 'success',
-        leaveAfter: true,
-      });
-    } catch (err) {
-      showError('Nije sačuvano', err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDelete = () => {
-    if (!meal || !canDeleteMeal(meal)) return;
-    setConfirmDelete(true);
-  };
-
-  const confirmDeleteMeal = async () => {
-    if (!meal || !canDeleteMeal(meal) || busy) return;
-    setBusy(true);
-    try {
-      await deleteMeal(meal);
-      setConfirmDelete(false);
-      await invalidateMealData();
-      router.back();
-    } catch (err) {
-      setConfirmDelete(false);
-      showError('Brisanje nije uspelo', err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirmUncookMeal = async () => {
-    if (!meal?.isCooked || busy) return;
-    setBusy(true);
-    try {
-      await unconsumeMeal(meal);
-      setConfirmUncook(false);
-      await invalidateMealData();
-    } catch (err) {
-      setConfirmUncook(false);
-      showError('Poništavanje nije uspelo', err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const dismissNotice = () => {
-    const leave = notice?.leaveAfter;
-    setNotice(null);
-    if (leave) router.back();
-  };
-
-  if (isLoading || (meal && recipeLoading)) {
+  if (isLoading || (meal?.recipeId && recipeLoading)) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <Text style={styles.loadingText}>Učitavanje...</Text>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <SkeletonList rows={4} />
       </SafeAreaView>
     );
   }
 
   if (!meal) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         <EmptyState
           title="Obrok nije pronađen"
           message="Možda je obrisan na drugom uređaju."
@@ -293,364 +79,263 @@ export default function MealDetailScreen() {
     );
   }
 
-  if (!recipe) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <EmptyState
-          title="Recept više ne postoji"
-          message={`Obrok za ${formatDisplayDate(meal.date)} · ${meal.mealType} ostao je bez recepta.`}
-          actionTitle={canDeleteMeal(meal) ? 'Obriši obrok' : 'Nazad'}
-          onAction={canDeleteMeal(meal) ? handleDelete : () => router.back()}
-        />
-        <ConfirmSheet
-          visible={confirmDelete}
-          title="Obriši obrok"
-          message="Obrok nestaje iz plana. Ovo se ne može opozvati."
-          confirmLabel="Obriši"
-          variant="danger"
-          loading={busy}
-          onConfirm={confirmDeleteMeal}
-          onCancel={() => setConfirmDelete(false)}
-        />
-      </SafeAreaView>
-    );
-  }
+  const isNote = !meal.recipeId;
+  const title = isNote ? meal.notes?.trim() || 'Beleška' : recipe?.name ?? 'Recept više ne postoji';
+  const cookView = recipe ? buildMealCookView(meal, recipe, new Map((ingredients ?? []).map((i) => [i.id, i.name]))) : null;
 
-  const cookView = buildMealCookView(
-    meal,
-    recipe,
-    new Map((ingredients ?? []).map((item) => [item.id, item.name]))
-  );
+  const changeServings = async (next: number) => {
+    if (meal.isCooked || next < 1) return;
+    await mealRepository.update({ ...meal, servings: next, updatedAt: nowISO() });
+    await refresh();
+  };
+
+  const removeMeal = async () => {
+    const removed = meal;
+    await deleteMeal(removed);
+    await refresh();
+    router.back();
+    showToast({
+      message: `Obrisano: ${title}`,
+      actionLabel: 'Poništi',
+      onAction: async () => {
+        await mealRepository.insert({ ...removed, updatedAt: nowISO() });
+        await invalidateAfterMealChange(queryClient);
+      },
+    });
+  };
+
+  const openRepeat = () => {
+    setTargetDate(isPastDay(meal.date) ? todayISO() : meal.date);
+    setTargetType(meal.mealType);
+    setRepeatOpen(true);
+  };
+
+  const confirmRepeat = async () => {
+    if (!targetDate || busy) return;
+    setBusy(true);
+    try {
+      const copy = await copyMeal(meal, targetDate, targetType);
+      await refresh();
+      setRepeatOpen(false);
+      showToast({
+        message: `Ponovljeno: ${formatShortDay(targetDate)} · ${targetType}`,
+        actionLabel: 'Poništi',
+        onAction: async () => {
+          await deleteMeal(copy);
+          await invalidateAfterMealChange(queryClient);
+        },
+      });
+    } catch (err) {
+      showToast({ message: err instanceof Error ? err.message : 'Nije sačuvano.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmUncookMeal = async () => {
+    setBusy(true);
+    try {
+      await unconsumeMeal(meal);
+      await refresh();
+      setConfirmUncook(false);
+      showToast({ message: 'Kuvanje poništeno, zalihe su vraćene' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setCook = async (memberId: string | null) => {
+    await mealRepository.update({ ...meal, cookMemberId: memberId, updatedAt: nowISO() });
+    await refresh();
+    setCookPickerOpen(false);
+  };
+  const cookName = nameOf(meal.cookMemberId);
+
+  const saveNote = async () => {
+    const text = noteText.trim();
+    if (!text) return;
+    await mealRepository.update({ ...meal, notes: text, updatedAt: nowISO() });
+    await refresh();
+    setNoteOpen(false);
+  };
+
+  const actions: MenuAction[] = [
+    isNote
+      ? { label: 'Promeni tekst', icon: 'create-outline', onPress: () => { setNoteText(meal.notes ?? ''); setNoteOpen(true); } }
+      : { label: 'Izmeni obrok', icon: 'create-outline', onPress: () => router.push(`/meals/edit/${meal.id}`) },
+    { label: 'Ponovi na drugi dan', icon: 'copy-outline', onPress: openRepeat },
+    { label: cookName ? `Kuva ${cookName} · promeni` : 'Ko kuva', icon: 'person-outline', onPress: () => setCookPickerOpen(true) },
+    ...(recipe ? [{ label: 'Otvori recept', icon: 'book-outline' as const, onPress: () => router.push(`/recipes/${recipe.id}`) }] : []),
+    ...(meal.isCooked ? [{ label: 'Poništi kuvanje', icon: 'arrow-undo-outline' as const, onPress: () => setConfirmUncook(true) }] : []),
+    ...(canDeleteMeal(meal) ? [{ label: 'Obriši obrok', icon: 'trash-outline' as const, onPress: () => void removeMeal(), destructive: true }] : []),
+  ];
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ title: recipe.name, headerTitle: '' }} />
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <Stack.Screen
+        options={{
+          title,
+          headerTitle: '',
+          headerRight: () => (
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              hitSlop={hit.slop}
+              accessibilityRole="button"
+              accessibilityLabel="Još radnji"
+              style={styles.headerButton}
+            >
+              <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
-          <EmojiBadge emoji={getRecipeEmoji(recipe.name, recipe.emoji)} size={88} />
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{recipe.name}</Text>
-            {isCreatedToday(recipe.createdAt) ? <NewBadge /> : null}
+          <EmojiBadge emoji={isNote ? '📝' : getRecipeEmoji(title, recipe?.emoji)} size={56} name={title} />
+          <View style={styles.heroText}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.subtitle}>
+              {formatShortDay(meal.date)} · {meal.mealType}
+              {meal.isCooked ? ' · skuvano' : ''}
+              {cookName ? ` · kuva ${cookName}` : ''}
+            </Text>
           </View>
-          <Text style={styles.subtitle}>
-            {formatDisplayDate(meal.date)} · {meal.mealType} · {formatServings(meal.servings)}
-          </Text>
         </View>
 
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>
-            {meal.isCooked ? 'Već kuvano' : 'Spremno za kuvanje'}
-          </Text>
-          <Text style={styles.cardBody}>
-            {meal.isCooked
-              ? 'Zalihe su već umanjene za ovaj obrok.'
-              : 'Označi kao kuvano da umanjiš zalihe nakon pripreme.'}
-          </Text>
-        </Card>
-
-        {cookView.ingredients.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Sastojci</Text>
-            {cookView.servings !== cookView.baseServings ? (
-              <Text style={styles.sectionHint}>
-                Količine su za {formatServings(cookView.servings)} (recept je za{' '}
-                {formatServings(cookView.baseServings)}).
-              </Text>
+        {isNote ? (
+          <Text style={styles.body}>Beleška u planu. Ne menja kupovinu ni kuhinju.</Text>
+        ) : !recipe ? (
+          <Text style={styles.body}>Recept ovog obroka je obrisan. Obrok možeš da obrišeš iz menija ⋯.</Text>
+        ) : (
+          <>
+            <View style={styles.servings}>
+              <Text style={styles.servingsLabel}>Porcije</Text>
+              {meal.isCooked ? (
+                <Text style={styles.servingsValue}>{formatServings(meal.servings)}</Text>
+              ) : (
+                <Stepper
+                  label="Porcije"
+                  value={String(meal.servings)}
+                  onMinus={() => void changeServings(meal.servings - 1)}
+                  onPlus={() => void changeServings(meal.servings + 1)}
+                  minusDisabled={meal.servings <= 1}
+                />
+              )}
+            </View>
+            {cookView && cookView.ingredients.length > 0 ? (
+              <IngredientStockList
+                lines={cookView.ingredients}
+                stock={stock}
+                ingredients={ingredients ?? []}
+                hideStatus={meal.isCooked}
+              />
             ) : null}
-            {cookView.ingredients.map((item) => {
-              const ingredient = ingredientById.get(item.ingredientId);
-              return (
-                <Card key={item.id} tone="bone" style={styles.ingredientCard}>
-                  <View style={styles.ingredientRow}>
-                    <Pressable
-                      onPress={() => ingredient && editIngredientEmoji(ingredient)}
-                      disabled={!ingredient}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Promeni ikonicu za ${item.name}`}
-                    >
-                      <EmojiBadge
-                        emoji={getIngredientEmoji(
-                          item.name,
-                          ingredient?.category,
-                          ingredient?.emoji,
-                          ingredient?.emojiSource
-                        )}
-                        size={36}
-                        name={item.name}
-                      />
-                    </Pressable>
-                    <View style={styles.ingredientBody}>
-                      <Text style={styles.ingredientName}>{item.name}</Text>
-                      <Text style={styles.ingredientQuantity}>
-                        {formatAmount(item.quantity, item.unit)}
-                      </Text>
-                      {item.notes ? (
-                        <Text style={styles.ingredientNote}>{item.notes}</Text>
-                      ) : null}
+            {cookView && cookView.steps.length > 0 ? (
+              <View>
+                <Text style={styles.sectionTitle}>Koraci</Text>
+                <View style={styles.card}>
+                  {cookView.steps.map((step, index) => (
+                    <View key={index} style={styles.stepRow}>
+                      <Text style={styles.stepNumber}>{index + 1}.</Text>
+                      <Text style={styles.stepText}>{step}</Text>
                     </View>
-                  </View>
-                </Card>
-              );
-            })}
-          </View>
-        ) : null}
-
-        {cookView.steps.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Koraci pripreme</Text>
-            <Card tone="bone">
-              {cookView.steps.map((step, index) => (
-                <View key={index} style={styles.stepRow}>
-                  <Text style={styles.stepNumber}>{index + 1}.</Text>
-                  <Text style={styles.stepTextOnLight}>{step}</Text>
+                  ))}
                 </View>
-              ))}
-            </Card>
-          </View>
-        ) : null}
-
-        {cookView.recipeNotes ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Napomena recepta</Text>
-            <Text style={styles.stepText}>{cookView.recipeNotes}</Text>
-          </View>
-        ) : null}
-
-        {cookView.mealNotes ? (
-          <Card style={styles.card}>
-            <Text style={styles.cardTitle}>Napomena</Text>
-            <Text style={styles.cardBody}>{cookView.mealNotes}</Text>
-          </Card>
-        ) : null}
-
-        <View style={styles.actions}>
-          {meal.isCooked ? (
-            <Button
-              title="Poništi kuvanje"
-              onPress={() => setConfirmUncook(true)}
-              variant="secondary"
-              loading={busy}
-            />
-          ) : (
-            <Button title="Označi kao kuvano" onPress={handleCook} loading={busy} />
-          )}
-          <Button
-            title="Otvori recept"
-            onPress={() => router.push(`/recipes/${cookView.recipeId}`)}
-            variant="secondary"
-          />
-          <Button title="Kopiraj obrok" onPress={() => openRelocate('copy')} variant="secondary" />
-          <Button title="Pomeri obrok" onPress={() => openRelocate('move')} variant="secondary" />
-          <Button
-            title="Izmeni obrok"
-            onPress={() => router.push(`/meals/edit/${meal.id}`)}
-            variant="secondary"
-          />
-          {canDeleteMeal(meal) ? (
-            <Button title="Obriši obrok" onPress={handleDelete} variant="danger" />
-          ) : null}
-        </View>
+                <Button
+                  title="Kuvaj korak po korak"
+                  variant="secondary"
+                  onPress={() => router.push(`/meals/cook/${meal.id}`)}
+                  style={styles.stepButton}
+                />
+              </View>
+            ) : null}
+            {cookView?.recipeNotes ? (
+              <View>
+                <Text style={styles.sectionTitle}>Napomena recepta</Text>
+                <Text style={styles.body}>{cookView.recipeNotes}</Text>
+              </View>
+            ) : null}
+            {cookView?.mealNotes ? (
+              <View>
+                <Text style={styles.sectionTitle}>Napomena</Text>
+                <Text style={styles.body}>{cookView.mealNotes}</Text>
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
-      <AppSheet
-        visible={preview !== null}
-        onClose={() => setPreview(null)}
-        title="Potvrdi potrošnju"
-        subtitle="Ovo se skida sa zaliha posle kuvanja."
-        icon="restaurant-outline"
-        footer={
-          <SheetFooter
-            confirmLabel="Potvrdi"
-            onConfirm={confirmCook}
-            onCancel={() => setPreview(null)}
-            loading={busy}
-          />
-        }
-      >
-        {preview?.length === 0 ? (
-          <Text style={styles.emptyPreview}>Recept nema sastojaka za oduzimanje.</Text>
-        ) : (
-          preview?.map((item) => {
-            const ingredient = ingredientById.get(item.ingredientId);
-            const name = displayIngredientName(item.ingredientName);
-            return (
-              <View key={item.ingredientId} style={styles.previewRow}>
-                <EmojiBadge
-                  emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
-                  name={name}
-                  size={40}
-                />
-                <View style={styles.previewText}>
-                  <Text style={styles.previewName}>{name}</Text>
-                  <Text style={styles.previewMeta}>
-                    treba {formatAmount(item.quantity, item.unit)} · imaš{' '}
-                    {formatAmount(item.available, item.unit)}
-                  </Text>
-                </View>
-                <View style={styles.previewSide}>
-                  <View
-                    style={[
-                      styles.qtyPill,
-                      item.willConsume <= 0 && styles.qtyPillMuted,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.previewQuantity,
-                        item.willConsume <= 0 && styles.previewQuantityMuted,
-                      ]}
-                    >
-                      {item.willConsume > 0
-                        ? `−${formatAmount(item.willConsume, item.unit)}`
-                        : 'nema'}
-                    </Text>
-                  </View>
-                  {item.available > 0 ? (
-                    <Pressable
-                      onPress={() => {
-                        setPartialItem(item);
-                        setPartialQuantity(formatQuantity(item.willConsume));
-                      }}
-                      style={styles.partialChip}
-                    >
-                      <Text style={styles.partialLink}>Delimično</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            );
-          })
-        )}
-      </AppSheet>
+      {recipe && !meal.isCooked ? (
+        <View style={styles.bar}>
+          <Button title="Skuvano" onPress={() => setCookOpen(true)} />
+        </View>
+      ) : null}
 
+      <ActionMenuSheet visible={menuOpen} title={title} actions={actions} onClose={() => setMenuOpen(false)} />
+      <ActionMenuSheet
+        visible={cookPickerOpen}
+        title="Ko kuva?"
+        onClose={() => setCookPickerOpen(false)}
+        actions={[
+          ...members.map((member) => ({
+            label: member.name,
+            icon: (member.id === meal.cookMemberId ? 'checkmark-circle' : 'person-outline') as MenuAction['icon'],
+            onPress: () => void setCook(member.id),
+          })),
+          { label: 'Nije određeno', icon: 'remove-circle-outline', onPress: () => void setCook(null) },
+        ]}
+      />
+      <CookMealSheet
+        meal={cookOpen ? meal : null}
+        recipe={cookOpen && recipe ? recipe : null}
+        ingredients={ingredients ?? []}
+        onClose={() => setCookOpen(false)}
+      />
       <AppSheet
-        visible={presenceChecks !== null}
-        onClose={() => setPresenceChecks(null)}
-        title="Još uvek imaš?"
-        subtitle="Ove namirnice se ne skidaju po količini. Označi šta je ostalo."
-        icon="help-circle-outline"
+        visible={repeatOpen}
+        onClose={() => setRepeatOpen(false)}
+        title="Ponovi na drugi dan"
+        subtitle="Ovaj obrok ostaje gde jeste. Kopija ide na izabrani dan."
+        icon="copy-outline"
         footer={
           <SheetFooter
-            confirmLabel="Potvrdi"
-            onConfirm={confirmPresence}
-            onCancel={() => setPresenceChecks(null)}
-            loading={busy}
-          />
-        }
-      >
-        {presenceChecks?.map((item) => (
-          <ToggleRow
-            key={item.ingredientId}
-            label={displayIngredientName(item.ingredientName)}
-            value={item.stillHave}
-            onValueChange={(stillHave) =>
-              setPresenceChecks(
-                (current) =>
-                  current?.map((row) =>
-                    row.ingredientId === item.ingredientId ? { ...row, stillHave } : row
-                  ) ?? null
-              )
-            }
-          />
-        ))}
-      </AppSheet>
-
-      <AppSheet
-        visible={partialItem !== null}
-        onClose={() => setPartialItem(null)}
-        title="Delimična potrošnja"
-        subtitle={
-          partialItem
-            ? `Koliko ${partialItem.ingredientName} želiš da potrošiš?`
-            : undefined
-        }
-        icon="pencil-outline"
-        footer={
-          <SheetFooter
-            confirmLabel="Sačuvaj"
-            onConfirm={handlePartial}
-            onCancel={() => setPartialItem(null)}
-          />
-        }
-      >
-        <Input
-          label={`Količina (${partialItem?.unit ?? ''})`}
-          value={partialQuantity}
-          onChangeText={setPartialQuantity}
-          keyboardType="numeric"
-          placeholder="npr. ½"
-        />
-      </AppSheet>
-
-      <AppSheet
-        visible={relocateMode !== null}
-        onClose={() => setRelocateMode(null)}
-        title={relocateMode === 'copy' ? 'Kopiraj obrok' : 'Pomeri obrok'}
-        subtitle={
-          relocateMode === 'copy'
-            ? 'Original ostaje u planu. Izaberi mesto za kopiju.'
-            : 'Obrok prelazi na novi datum i tip.'
-        }
-        icon={relocateMode === 'copy' ? 'copy-outline' : 'swap-horizontal-outline'}
-        footer={
-          <SheetFooter
-            confirmLabel={relocateMode === 'copy' ? 'Kopiraj' : 'Pomeri'}
-            onConfirm={confirmRelocate}
-            onCancel={() => setRelocateMode(null)}
+            confirmLabel="Ponovi"
+            onConfirm={() => void confirmRepeat()}
+            onCancel={() => setRepeatOpen(false)}
             loading={busy}
             confirmDisabled={!targetDate}
           />
         }
       >
-        <DateField
-          label="Datum"
-          value={targetDate}
-          onChange={(next) => next && setTargetDate(next)}
-          minimumDate={todayISO()}
-        />
-        <Text style={styles.label}>Tip obroka</Text>
+        <DateField label="Datum" value={targetDate} onChange={(next) => next && setTargetDate(next)} minimumDate={todayISO()} />
+        <Text style={styles.label}>Obrok</Text>
         <ChipRow
           items={mealTypes}
-          selected={targetMealType}
-          onSelect={(value) => value && setTargetMealType(value as MealType)}
+          selected={targetType}
+          onSelect={(value) => value && setTargetType(value as MealType)}
           allowDeselect={false}
           padded={false}
         />
       </AppSheet>
-
+      <AppSheet
+        visible={noteOpen}
+        onClose={() => setNoteOpen(false)}
+        title="Promeni belešku"
+        icon="create-outline"
+        footer={<SheetFooter confirmLabel="Sačuvaj" onConfirm={() => void saveNote()} onCancel={() => setNoteOpen(false)} confirmDisabled={!noteText.trim()} />}
+      >
+        <Input label="Tekst" value={noteText} onChangeText={setNoteText} placeholder="npr. Pica napolju" />
+      </AppSheet>
       <ConfirmSheet
         visible={confirmUncook}
         title="Poništi kuvanje"
-        message="Zalihe se vraćaju u kuhinju. Obrok više nije označen kao kuvano."
+        message="Zalihe se vraćaju u kuhinju. Obrok više nije označen kao skuvan."
         confirmLabel="Poništi"
         variant="warning"
         loading={busy}
-        onConfirm={confirmUncookMeal}
+        onConfirm={() => void confirmUncookMeal()}
         onCancel={() => setConfirmUncook(false)}
       />
-
-      <ConfirmSheet
-        visible={confirmDelete}
-        title="Obriši obrok"
-        message="Obrok nestaje iz plana. Ovo se ne može opozvati."
-        confirmLabel="Obriši"
-        variant="danger"
-        loading={busy}
-        onConfirm={confirmDeleteMeal}
-        onCancel={() => setConfirmDelete(false)}
-      />
-
-      <ConfirmSheet
-        visible={notice !== null}
-        title={notice?.title ?? ''}
-        message={notice?.message ?? ''}
-        confirmLabel="U redu"
-        variant={notice?.tone ?? 'success'}
-        hideCancel
-        onConfirm={dismissNotice}
-        onCancel={dismissNotice}
-      />
-      {ingredientEmojiSheet}
     </SafeAreaView>
   );
 }
@@ -660,92 +345,66 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  scroll: {
-    paddingBottom: spacing.xxxl,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  headerButton: {
+    minWidth: hit.min,
+    minHeight: hit.min,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: layout.actionBarClearance + spacing.lg,
+    gap: spacing.lg,
   },
   hero: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  title: {
-    ...typography.h1,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  subtitle: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  card: {
-    margin: spacing.lg,
-  },
-  cardTitle: {
-    ...typography.h3,
-    color: colors.text,
-  },
-  cardBody: {
-    ...typography.body,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
-  section: {
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  sectionTitle: {
-    ...typography.h2,
-    color: colors.text,
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
-  },
-  sectionHint: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    marginTop: -spacing.sm,
-    marginBottom: spacing.md,
-  },
-  ingredientCard: {
-    marginBottom: spacing.md,
-  },
-  ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  ingredientBody: {
+  heroText: {
     flex: 1,
   },
-  ingredientName: {
-    ...typography.h3,
-    color: colors.textOnLight,
+  title: {
+    ...typography.h1,
+    color: colors.text,
   },
-  ingredientQuantity: {
-    ...typography.body,
-    color: colors.textOnLightMuted,
-    marginTop: spacing.xs,
-  },
-  ingredientNote: {
+  subtitle: {
     ...typography.bodySmall,
-    color: colors.textOnLightMuted,
-    marginTop: spacing.xs,
+    color: colors.textSecondary,
+  },
+  servings: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  servingsLabel: {
+    ...typography.h3,
+    color: colors.text,
+  },
+  servingsValue: {
+    ...typography.body,
+    color: colors.textSecondary,
+  },
+  sectionTitle: {
+    ...typography.overline,
+    color: colors.success,
+    marginBottom: spacing.sm,
+  },
+  card: {
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   stepRow: {
     flexDirection: 'row',
-    marginBottom: spacing.md,
+    gap: spacing.sm,
   },
   stepNumber: {
     ...typography.body,
+    fontWeight: '700',
     color: colors.primary,
     width: layout.stepIndexWidth,
   },
@@ -754,83 +413,29 @@ const styles = StyleSheet.create({
     color: colors.text,
     flex: 1,
   },
-  stepTextOnLight: {
-    ...typography.body,
-    color: colors.textOnLight,
-    flex: 1,
+  stepButton: {
+    marginTop: spacing.sm,
   },
-  actions: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  loadingText: {
+  body: {
     ...typography.body,
     color: colors.textSecondary,
-    padding: spacing.lg,
-  },
-  emptyPreview: {
-    ...typography.body,
-    color: colors.textSecondary,
-    paddingVertical: spacing.md,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-  },
-  previewText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  previewName: {
-    ...typography.bodySmall,
-    color: colors.text,
-    fontWeight: '600',
-  },
-  previewMeta: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xxs,
-  },
-  previewSide: {
-    alignItems: 'flex-end',
-    gap: spacing.xs,
-  },
-  qtyPill: {
-    backgroundColor: colors.dangerSoft,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  qtyPillMuted: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  previewQuantity: {
-    ...typography.caption,
-    color: colors.danger,
-    fontWeight: '700',
-  },
-  previewQuantityMuted: {
-    color: colors.textMuted,
-    fontWeight: '600',
-  },
-  partialChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceRaised,
-  },
-  partialLink: {
-    ...typography.caption,
-    color: colors.primary,
-    fontWeight: '600',
   },
   label: {
-    ...typography.bodySmall,
+    ...typography.label,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    backgroundColor: colors.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
 });

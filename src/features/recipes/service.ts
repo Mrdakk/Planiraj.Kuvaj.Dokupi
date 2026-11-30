@@ -1,3 +1,4 @@
+import { guessIngredientCategory } from '@/constants/ingredientKnowledge';
 import {
   ingredientRepository,
   ingredientAliasRepository,
@@ -24,6 +25,8 @@ export interface RecipeIngredientInput {
   quantity: number;
   unit: Unit;
   notes?: string;
+  /** "Po želji": never missing, never taken from the kitchen. */
+  optional?: boolean;
 }
 
 export interface CreateRecipeInput {
@@ -65,7 +68,7 @@ export async function resolveOrCreateIngredient(
   const ingredient: Ingredient = {
     id: generateUUID(),
     name: canonicalName,
-    category,
+    category: category === 'Ostalo' ? guessIngredientCategory(canonicalName) ?? category : category,
     defaultUnit: suggestedUnit,
     emoji: null,
     trackPresence: false,
@@ -222,6 +225,7 @@ export async function createRecipeWithIngredients(
       unit: item.unit,
       notes: item.notes?.trim() ?? null,
       sortOrder: recipeIngredients.length,
+      optional: item.optional ?? false,
       createdAt: now,
       updatedAt: now,
     });
@@ -272,6 +276,7 @@ export async function updateRecipeWithIngredients(
       unit: item.unit,
       notes: item.notes?.trim() ?? null,
       sortOrder: recipeIngredients.length,
+      optional: item.optional ?? false,
       createdAt: now,
       updatedAt: now,
     });

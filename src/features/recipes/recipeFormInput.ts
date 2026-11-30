@@ -13,6 +13,7 @@ export interface RecipeFormIngredient {
   quantity: string;
   unit: Unit;
   notes: string;
+  optional?: boolean;
 }
 
 export interface RecipeFormData {
@@ -81,6 +82,7 @@ export function recipeFormToInput(form: RecipeFormData): {
       quantity,
       unit: item.unit,
       notes: item.notes,
+      ...(item.optional ? { optional: true } : {}),
     });
   });
   if (ingredients.length === 0 && Object.keys(errors.ingredientRows).length === 0) {

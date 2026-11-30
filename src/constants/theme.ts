@@ -3,32 +3,35 @@
  * radius and spacing from here; nothing visual is hardcoded elsewhere.
  */
 export const colors = {
-  primary: '#C45C26',
-  primarySoft: '#FFF6EC',
-  onPrimary: '#FFFBF6',
-  background: '#F4EFE6',
-  surface: '#FFFBF6',
-  surfacePressed: '#F4EFE6',
-  surfaceRaised: '#EBE4D8',
-  surfaceAlt: '#EFE8DC',
+  /** 5.7:1 under white text, 4.7:1 as text on the background. */
+  primary: '#A84A1A',
+  primarySoft: '#FBEFE4',
+  onPrimary: '#FFFFFF',
+  /** Cream table. White cards sit on it at 1.23:1 and always carry a visible border. */
+  background: '#EFE7DA',
+  surface: '#FFFFFF',
+  surfacePressed: '#F5EFE6',
+  surfaceRaised: '#E6DCCB',
+  surfaceAlt: '#F3ECE1',
   sheet: '#FFFFFF',
   sheetField: '#FFFFFF',
-  sheetHandle: '#E8DDD2',
+  sheetHandle: '#D9CBB8',
   switchThumb: '#FFFFFF',
   text: '#2A2118',
   textOnLight: '#2A2118',
-  textOnLightMuted: '#6B6158',
-  textSecondary: '#6B5E52',
-  /** 4.5:1 on background, so captions stay readable. */
-  textMuted: '#75695E',
-  border: '#E4D9CC',
-  success: '#6B7F5A',
-  successSoft: '#E7EDE1',
+  textOnLightMuted: '#6B5E52',
+  textSecondary: '#5E5246',
+  /** 5.1:1 on background, 6.3:1 on cards. */
+  textMuted: '#6B5E52',
+  border: '#D9CBB8',
+  /** Olive for group labels and "in stock" amounts: 5.6:1 on background. */
+  success: '#4F5F41',
+  successSoft: '#E5ECDD',
   cookedSurface: '#EEF2E8',
   cookedSurfacePressed: '#E2E8D8',
-  danger: '#B54A3C',
+  danger: '#A63D30',
   dangerSoft: '#F6E4DE',
-  overlay: 'rgba(42, 33, 24, 0.22)',
+  overlay: 'rgba(42, 33, 24, 0.32)',
 } as const;
 
 export const fonts = {
@@ -62,7 +65,7 @@ export const borderRadius = {
 export const radii = {
   field: borderRadius.md,
   button: borderRadius.lg,
-  card: borderRadius.xl,
+  card: borderRadius.lg,
   sheet: borderRadius.xxl,
   pill: borderRadius.full,
 } as const;
@@ -75,12 +78,18 @@ export const layout = {
   fabClearance: 96,
   /** Bottom list padding when a secondary button sits above the floating button. */
   fabStackClearance: 160,
-  /** Separator inset that lines up with text after a 44 pt emoji badge. */
-  listInset: 72,
+  /** Bottom padding for a screen with a pinned action bar. */
+  actionBarClearance: 104,
+  /** Separator inset that lines up with text after a 36 pt emoji badge. */
+  listInset: 60,
+  /** Emoji badge size in list rows. */
+  listEmoji: 36,
   tabBarHeight: 80,
   /** Width of the "1." column in recipe steps. */
   stepIndexWidth: 28,
   dayColumnWidth: 86,
+  /** Day column in the week plan. */
+  weekDayColumn: 44,
   emojiCell: 52,
   sheetHandle: { width: 36, height: 4 },
 } as const;
@@ -99,12 +108,13 @@ export const iconSize = {
 } as const;
 
 export const shadows = {
+  /** Cards are separated by their border, not a shadow. */
   sm: {
     shadowColor: '#2A2118',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
   },
   md: {
     shadowColor: '#2A2118',
@@ -116,30 +126,34 @@ export const shadows = {
   lg: {
     shadowColor: '#2A2118',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 4,
   },
 } as const;
 
+/**
+ * Five sizes only: 28 screen title, 20 recipe and sheet titles, 16 body, 14 secondary,
+ * 13 labels. Nothing smaller than 13 and no all-caps labels.
+ */
 export const typography = {
   h1: {
     fontFamily: fonts.display,
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '700' as const,
-    lineHeight: 38,
+    lineHeight: 34,
   },
   h2: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 22,
+    fontFamily: fonts.display,
+    fontSize: 20,
     fontWeight: '700' as const,
-    lineHeight: 28,
+    lineHeight: 26,
   },
   h3: {
     fontFamily: fonts.bodySemi,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600' as const,
-    lineHeight: 24,
+    lineHeight: 22,
   },
   body: {
     fontFamily: fonts.body,
@@ -161,17 +175,16 @@ export const typography = {
   },
   caption: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500' as const,
-    lineHeight: 16,
+    lineHeight: 18,
   },
+  /** Group label such as "Ručak": sentence case, bold, olive. */
   overline: {
     fontFamily: fonts.bodyBold,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700' as const,
-    lineHeight: 16,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase' as const,
+    lineHeight: 20,
   },
   button: {
     fontFamily: fonts.bodySemi,
@@ -181,15 +194,15 @@ export const typography = {
   },
   displayTitle: {
     fontFamily: fonts.display,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700' as const,
-    lineHeight: 28,
+    lineHeight: 26,
   },
   cardTitle: {
     fontFamily: fonts.display,
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700' as const,
-    lineHeight: 30,
+    lineHeight: 26,
   },
   emoji: {
     fontSize: 28,

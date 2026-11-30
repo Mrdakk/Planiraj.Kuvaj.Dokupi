@@ -1,4 +1,4 @@
-# Planiraj.Kuvaj.Kupi (PKK)
+# Planiraj.Kuvaj.Dokupi (PKD)
 
 Mobilna aplikacija za planiranje obroka, upravljanje zalihama i generisanje liste za kupovinu. Aplikacija radi offline-first, sa sinhronizacijom putem Supabase-a.
 

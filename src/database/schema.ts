@@ -237,4 +237,41 @@ CREATE TABLE IF NOT EXISTS household_state (
 );
 `,
   8: `ALTER TABLE ingredients ADD COLUMN emoji_source TEXT;`,
+  // A meal may be a note without a recipe ("Pica napolju"). SQLite cannot drop NOT NULL,
+  // so the table is rebuilt. Foreign keys are off meanwhile, or dropping the old table
+  // would cascade into consumption_logs.
+  9: `
+PRAGMA foreign_keys = OFF;
+BEGIN;
+CREATE TABLE IF NOT EXISTS meals_v9 (
+  id TEXT PRIMARY KEY NOT NULL,
+  meal_plan_id TEXT NOT NULL REFERENCES meal_plans(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  meal_type TEXT NOT NULL,
+  recipe_id TEXT REFERENCES recipes(id) ON DELETE RESTRICT,
+  servings INTEGER NOT NULL DEFAULT 4,
+  notes TEXT,
+  is_cooked INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending'
+);
+INSERT OR IGNORE INTO meals_v9 (id, meal_plan_id, date, meal_type, recipe_id, servings, notes, is_cooked, created_at, updated_at, sync_status)
+  SELECT id, meal_plan_id, date, meal_type, recipe_id, servings, notes, is_cooked, created_at, updated_at, sync_status FROM meals;
+DROP TABLE meals;
+ALTER TABLE meals_v9 RENAME TO meals;
+CREATE INDEX IF NOT EXISTS idx_meals_plan_date ON meals(meal_plan_id, date);
+COMMIT;
+PRAGMA foreign_keys = ON;
+`,
+  // Packs and piece weights (H3, H4), optional recipe ingredients (I4), who cooks and who
+  // put an item in the cart (J2). All nullable, so older rows keep working.
+  10: `
+ALTER TABLE ingredients ADD COLUMN package_size REAL;
+ALTER TABLE ingredients ADD COLUMN package_unit TEXT;
+ALTER TABLE ingredients ADD COLUMN piece_grams REAL;
+ALTER TABLE recipe_ingredients ADD COLUMN optional INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE meals ADD COLUMN cook_member_id TEXT;
+ALTER TABLE shopping_items ADD COLUMN checked_by TEXT;
+`,
 };

@@ -17,7 +17,7 @@ export function buildCookedMealHistory(
   return meals
     .filter((item) => item.isCooked)
     .map((item) => {
-      const recipe = recipeById.get(item.recipeId);
+      const recipe = item.recipeId ? recipeById.get(item.recipeId) : undefined;
       return {
         id: item.id,
         recipeName: recipe?.name?.trim() || 'Obrok',

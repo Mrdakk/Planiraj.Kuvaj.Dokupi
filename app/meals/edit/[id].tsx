@@ -53,7 +53,7 @@ export default function EditMealScreen() {
       <MealForm
         recipes={recipes ?? []}
         initial={{
-          recipeId: meal.recipeId,
+          recipeId: meal.recipeId ?? undefined,
           date: meal.date,
           mealType: meal.mealType,
           servings: meal.servings,

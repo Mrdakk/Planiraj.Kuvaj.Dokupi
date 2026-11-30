@@ -83,6 +83,7 @@ export async function execMigration(db: SQLite.SQLiteDatabase, sql: string): Pro
       await db.execAsync(`${statement};`);
     } catch (error) {
       if (/duplicate column name/i.test(String(error))) continue;
+      if (/^BEGIN;/m.test(sql)) await db.execAsync('ROLLBACK').catch(() => undefined);
       throw error;
     }
   }

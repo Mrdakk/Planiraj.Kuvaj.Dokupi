@@ -10,6 +10,7 @@ export interface MealCookIngredient {
   quantity: number;
   unit: Unit;
   notes: string | null;
+  optional?: boolean;
 }
 
 export interface MealCookView {
@@ -52,6 +53,7 @@ export function buildMealCookView(
       quantity: scaleQuantity(item.quantity, recipe.baseServings, meal.servings),
       unit: item.unit,
       notes: trimOrNull(item.notes),
+      ...(item.optional ? { optional: true } : {}),
     }));
 
   return {

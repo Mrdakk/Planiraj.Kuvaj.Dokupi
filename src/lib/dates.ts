@@ -49,3 +49,12 @@ export function dateKey(value: string | null | undefined): string {
   const match = value?.trim().match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : '';
 }
+
+const SHORT_DAYS = ['ned', 'pon', 'uto', 'sre', 'čet', 'pet', 'sub'];
+const SHORT_MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
+
+/** "sre 2. dec": how people say a day in the near future. */
+export function formatShortDay(iso: string | null | undefined): string {
+  const date = parseISODate(iso ? dateKey(iso) : null);
+  return date ? SHORT_DAYS[date.getDay()] + ' ' + date.getDate() + '. ' + SHORT_MONTHS[date.getMonth()] : '';
+}

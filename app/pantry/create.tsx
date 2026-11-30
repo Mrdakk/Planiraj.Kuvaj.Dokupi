@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { DateField } from '@/components/ui/DateField';
 import { Input } from '@/components/ui/Input';
 import { ToggleRow } from '@/components/ui/ToggleRow';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { addPantryItem, DuplicateKitchenItemError } from '@/features/pantry/service';
 import { errorMessage } from '@/lib/errorMessage';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
@@ -26,6 +27,11 @@ function categoryFromParam(value: string | string[] | undefined): IngredientCate
   const raw = Array.isArray(value) ? value[0] : value;
   return raw && isIngredientCategory(raw) ? raw : 'Ostalo';
 }
+
+const TRACK_OPTIONS = [
+  { value: 'amount', label: 'Količinu' },
+  { value: 'presence', label: 'Samo imam/nemam' },
+] as const;
 
 export default function CreatePantryItemScreen() {
   const router = useRouter();
@@ -89,7 +95,7 @@ export default function CreatePantryItemScreen() {
           placeholder="npr. pileći file"
         />
 
-        <Text style={styles.label}>Tip namirnice</Text>
+        <Text style={styles.label}>Kategorija</Text>
         <View style={styles.pickerContainer}>
           <Picker
             dropdownIconColor={colors.text}
@@ -103,12 +109,14 @@ export default function CreatePantryItemScreen() {
           </Picker>
         </View>
 
-        <ToggleRow
-          label="Ne brojim količinu"
-          subtitle="Samo znam da li je imam ili ne."
-          value={trackPresence}
-          onValueChange={setTrackPresence}
-        />
+        <View>
+          <Text style={styles.label}>Pratim</Text>
+          <SegmentedControl
+            options={TRACK_OPTIONS}
+            value={trackPresence ? 'presence' : 'amount'}
+            onChange={(value) => setTrackPresence(value === 'presence')}
+          />
+        </View>
 
         {trackPresence ? (
           <ToggleRow label="Imam" value={inStock} onValueChange={setInStock} />

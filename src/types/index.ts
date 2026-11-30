@@ -34,6 +34,11 @@ export interface Ingredient extends Timestamps {
   emoji: string | null;
   emojiSource?: 'user' | 'ai' | null;
   trackPresence: boolean;
+  /** Usual pack in the store (1 l milk, 1 kg flour); the list rounds up to it. */
+  packageSize?: number | null;
+  packageUnit?: Unit | null;
+  /** Grams in one piece or head, overriding the built-in average. */
+  pieceGrams?: number | null;
 }
 
 export interface IngredientAlias extends Timestamps {
@@ -66,6 +71,8 @@ export interface RecipeIngredient extends Timestamps {
   notes: string | null;
   sortOrder: number;
   ingredientName?: string;
+  /** "Po želji": never counted as missing and never taken from the kitchen. */
+  optional?: boolean;
 }
 
 export interface RecipeWithIngredients extends Recipe {
@@ -82,10 +89,13 @@ export interface Meal extends Timestamps {
   mealPlanId: UUID;
   date: string; // ISO date
   mealType: MealType;
-  recipeId: UUID;
+  /** Null for a note meal ("Pica napolju"); its text is in `notes`. */
+  recipeId: UUID | null;
   servings: number;
   notes: string | null;
   isCooked: boolean;
+  /** Household member who cooks it. */
+  cookMemberId?: string | null;
 }
 
 export interface MealWithRecipe extends Meal {
@@ -123,6 +133,8 @@ export interface ShoppingItem extends Timestamps {
   isManual: boolean;
   sourceMealIds: UUID[];
   notes: string | null;
+  /** Household member who put it in the cart. */
+  checkedBy?: string | null;
 }
 
 export interface ShoppingItemWithIngredient extends ShoppingItem {

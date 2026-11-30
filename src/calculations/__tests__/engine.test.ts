@@ -11,6 +11,7 @@ function createIngredient(overrides: Partial<Ingredient> = {}): Ingredient {
     defaultUnit: overrides.defaultUnit ?? 'kom',
     emoji: overrides.emoji ?? null,
     trackPresence: overrides.trackPresence ?? false,
+    pieceGrams: overrides.pieceGrams ?? null,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
   };
@@ -44,6 +45,7 @@ function createRecipeIngredient(overrides: Partial<RecipeIngredient> = {}): Reci
     unit: overrides.unit ?? 'kom',
     notes: null,
     sortOrder: 0,
+    optional: overrides.optional ?? false,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
   };
@@ -264,7 +266,7 @@ describe('Calculation Engine', () => {
       recipes: [recipe],
       recipeIngredients: [
         createRecipeIngredient({ id: 'ri-1', recipeId: 'rec-1', ingredientId: 'ing-garlic', quantity: 20, unit: 'g' }),
-        createRecipeIngredient({ id: 'ri-2', recipeId: 'rec-1', ingredientId: 'ing-garlic', quantity: 3, unit: 'čen' }),
+        createRecipeIngredient({ id: 'ri-2', recipeId: 'rec-1', ingredientId: 'ing-garlic', quantity: 3, unit: 'kašika' }),
       ],
       meals: [createMeal({ recipeId: 'rec-1', servings: 4 })],
       pantryItems: [],
@@ -272,7 +274,7 @@ describe('Calculation Engine', () => {
 
     const result = calculate(input);
     const rows = result.missing.filter((r) => r.ingredientId === 'ing-garlic');
-    expect(rows.map((r) => `${r.missingQuantity} ${r.missingUnit}`).sort()).toEqual(['20 g', '3 čen']);
+    expect(rows.map((r) => `${r.missingQuantity} ${r.missingUnit}`).sort()).toEqual(['20 g', '3 kašika']);
     expect(new Set(rows.map((r) => r.key)).size).toBe(2);
   });
 
@@ -502,5 +504,72 @@ describe('Calculation Engine', () => {
     expect(result.missing[0]?.missingQuantity).toBe(2);
     expect(result.missing[0]?.requiredQuantity).toBe(2);
     expect(result.missing[0]?.trackPresence).toBe(true);
+  });
+});
+
+describe('pieces, weight and optional ingredients', () => {
+  const onion = createIngredient({ id: 'ing-1', name: 'Crni luk', defaultUnit: 'kg' });
+
+  it('covers pieces from a weighed stock', () => {
+    const result = calculate({
+      ingredients: [onion],
+      recipes: [createRecipe()],
+      recipeIngredients: [createRecipeIngredient({ quantity: 2, unit: 'kom' })],
+      meals: [createMeal()],
+      pantryItems: [createPantryItem({ quantity: 1, unit: 'kg' })],
+    });
+    expect(result.missing).toEqual([]);
+  });
+
+  it('counts the stock once when one week asks in pieces and in grams', () => {
+    const result = calculate({
+      ingredients: [onion],
+      recipes: [createRecipe(), createRecipe({ id: 'rec-2' })],
+      recipeIngredients: [
+        createRecipeIngredient({ quantity: 2, unit: 'kom' }),
+        createRecipeIngredient({ id: 'ri-2', recipeId: 'rec-2', quantity: 300, unit: 'g' }),
+      ],
+      meals: [createMeal(), createMeal({ id: 'meal-2', recipeId: 'rec-2' })],
+      pantryItems: [createPantryItem({ quantity: 400, unit: 'g' })],
+    });
+    expect(result.missing).toHaveLength(1);
+    expect(result.missing[0].missingQuantity).toBe(200);
+    expect(result.missing[0].missingUnit).toBe('g');
+  });
+
+  it('adds cloves to grams of garlic', () => {
+    const result = calculate({
+      ingredients: [createIngredient({ name: 'Beli luk', defaultUnit: 'g' })],
+      recipes: [createRecipe()],
+      recipeIngredients: [
+        createRecipeIngredient({ quantity: 20, unit: 'g' }),
+        createRecipeIngredient({ id: 'ri-2', quantity: 3, unit: 'čen' }),
+      ],
+      meals: [createMeal()],
+      pantryItems: [],
+    });
+    expect(result.missing.map((r) => `${r.missingQuantity} ${r.missingUnit}`)).toEqual(['35 g']);
+  });
+
+  it('still reports pieces as missing when the piece weight is unknown', () => {
+    const result = calculate({
+      ingredients: [createIngredient({ name: 'Nešto retko' })],
+      recipes: [createRecipe()],
+      recipeIngredients: [createRecipeIngredient({ quantity: 2, unit: 'kom' })],
+      meals: [createMeal()],
+      pantryItems: [createPantryItem({ quantity: 1, unit: 'kg' })],
+    });
+    expect(result.missing).toHaveLength(1);
+  });
+
+  it('never reports an optional ingredient as missing', () => {
+    const result = calculate({
+      ingredients: [onion],
+      recipes: [createRecipe()],
+      recipeIngredients: [createRecipeIngredient({ quantity: 2, unit: 'kom', optional: true })],
+      meals: [createMeal()],
+      pantryItems: [],
+    });
+    expect(result.missing).toEqual([]);
   });
 });

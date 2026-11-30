@@ -12,6 +12,7 @@ const columns = [
   'sort_order',
   'created_at',
   'updated_at',
+  'optional',
   'sync_status',
 ];
 
@@ -27,6 +28,7 @@ const mapper = {
       sortOrder: Number(row.sort_order),
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
+      optional: row.optional === true || Number(row.optional) === 1,
     };
   },
   toRow(entity: RecipeIngredient): Record<string, unknown> {
@@ -40,6 +42,7 @@ const mapper = {
       sort_order: entity.sortOrder,
       created_at: entity.createdAt,
       updated_at: entity.updatedAt,
+      optional: entity.optional ? 1 : 0,
       sync_status: 'pending' as SyncStatus,
     };
   },
