@@ -8,7 +8,7 @@ import { colors, iconSize, layout, radii, spacing, typography } from '@/constant
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const OPTIONS: { icon: IconName; title: string; subtitle: string; href: string }[] = [
-  { icon: 'link-outline', title: 'Nalepi link', subtitle: 'Sajt, TikTok, Reels, Shorts', href: '/recipes/import?mode=link' },
+  { icon: 'link-outline', title: 'Nalepi link', subtitle: 'Sajt, TikTok, Instagram, Facebook, YouTube', href: '/recipes/import?mode=link' },
   { icon: 'document-text-outline', title: 'Nalepi tekst', subtitle: 'Sastojci i koraci, kako god stoje', href: '/recipes/import?mode=text' },
   { icon: 'create-outline', title: 'Upiši ručno', subtitle: 'Polje po polje', href: '/recipes/create' },
 ];
