@@ -146,6 +146,8 @@ export default function KitchenScreen() {
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={false}
           showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             duplicate && !search && !category ? (
               <Card style={styles.duplicate}>

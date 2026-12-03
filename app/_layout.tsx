@@ -8,6 +8,8 @@ import { recategorizeIngredients } from '@/features/ingredients/recategorize';
 import { invalidateAfterPantryChange } from '@/hooks/invalidate';
 import { useReminders } from '@/hooks/useReminders';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardInsetProvider } from '@/components/ui/KeyboardInset';
+import { SheetHost } from '@/components/ui/SheetHost';
 import { ToastProvider } from '@/components/ui/Toast';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
@@ -104,7 +106,9 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <OnboardingScreen onComplete={() => setGate('app')} />
+          <KeyboardInsetProvider>
+            <OnboardingScreen onComplete={() => setGate('app')} />
+          </KeyboardInsetProvider>
           <StatusBar style="dark" />
         </QueryClientProvider>
       </SafeAreaProvider>
@@ -115,9 +119,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <ToastProvider>
-            <AppShell />
-          </ToastProvider>
+          <KeyboardInsetProvider>
+            <ToastProvider>
+              <SheetHost>
+                <AppShell />
+              </SheetHost>
+            </ToastProvider>
+          </KeyboardInsetProvider>
           <StatusBar style="dark" />
         </QueryClientProvider>
       </SafeAreaProvider>

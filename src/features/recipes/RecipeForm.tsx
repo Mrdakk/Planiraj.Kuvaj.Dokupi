@@ -1,18 +1,11 @@
 import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  Pressable,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { ChipToggleRow } from '@/components/ui/ChipRow';
 import { EmojiBadge } from '@/components/ui/EmojiBadge';
 import { Field, FieldRow } from '@/components/ui/Field';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SelectField } from '@/components/ui/SelectField';
@@ -199,11 +192,8 @@ export function RecipeForm({
     Object.keys(errors.ingredientRows).length > 0;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <>
+    <FormScroll contentContainerStyle={styles.container}>
       <Input
         label="Naziv recepta"
         value={form.name}
@@ -380,7 +370,7 @@ export function RecipeForm({
         ) : null}
         <Button title={submitTitle} onPress={handleSubmit} loading={loading} />
       </View>
-    </ScrollView>
+    </FormScroll>
     <IngredientPickerSheet
       visible={pickerOpen}
       onClose={() => setPickerOpen(false)}
@@ -403,14 +393,11 @@ export function RecipeForm({
       initialName={selected?.rawName ?? ''}
       onSave={handleRename}
     />
-    </KeyboardAvoidingView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   container: {
     padding: spacing.lg,
     paddingTop: spacing.sm,

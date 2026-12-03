@@ -8,6 +8,7 @@ import { colors, radii, typography, spacing } from '@/constants/theme';
 import { categoryTint, recipeTint } from '@/constants/tints';
 import { Button } from '@/components/ui/Button';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { HeroHeader, type HeroFact } from '@/components/ui/HeroHeader';
 import { Input } from '@/components/ui/Input';
 import { ListGroup } from '@/components/ui/ListGroup';
@@ -214,11 +215,7 @@ export default function ImportRecipeScreen() {
           </View>
         </ScrollView>
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+        <FormScroll contentContainerStyle={styles.content}>
           <SegmentedControl options={MODES} value={mode} onChange={setMode} />
           {mode === 'Link' ? (
             <>
@@ -261,7 +258,7 @@ export default function ImportRecipeScreen() {
             loading={loading}
             disabled={(mode === 'Link' ? !url.trim() : text.trim().length < 40) || loading}
           />
-        </ScrollView>
+        </FormScroll>
       )}
       <IngredientPickerSheet
         visible={pickerOpen}

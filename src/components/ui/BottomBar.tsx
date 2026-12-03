@@ -2,17 +2,16 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors, spacing } from '@/constants/theme';
 
-/** Pinned bar with the screen's main button. */
+/**
+ * Bar with the screen's main button, placed after the scrolling part. It is in the layout, not
+ * over it: an absolute bar ignores the safe area and slides under the three system buttons.
+ */
 export function BottomBar({ children }: { children: ReactNode }) {
   return <View style={styles.bar}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
   bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: 'row',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
