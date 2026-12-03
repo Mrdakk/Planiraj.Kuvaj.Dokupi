@@ -40,7 +40,7 @@ const ingredients = ingredientRepository as unknown as {
 };
 
 const normalize = normalizeIngredientName as unknown as jest.Mock<
-  (...args: never[]) => Promise<{
+  (...args: unknown[]) => Promise<{
     ingredient: Ingredient | null;
     aliases: string[];
     confidence: 'exact' | 'alias' | 'none';

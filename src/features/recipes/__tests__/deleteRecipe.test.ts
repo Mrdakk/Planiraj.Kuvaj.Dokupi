@@ -11,11 +11,11 @@ import { mealRepository, recipeIngredientRepository, recipeRepository } from '@/
 import { deleteRecipe, recipeDeletionImpact } from '../deleteRecipe';
 
 const meals = mealRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<Meal[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<Meal[]>>;
   delete: jest.Mock<(id: string) => Promise<void>>;
 };
 const rows = recipeIngredientRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<RecipeIngredient[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<RecipeIngredient[]>>;
   delete: jest.Mock<(id: string) => Promise<void>>;
 };
 const recipes = recipeRepository as unknown as { delete: jest.Mock<(id: string) => Promise<void>> };

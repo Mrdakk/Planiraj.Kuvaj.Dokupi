@@ -46,7 +46,7 @@ import {
 } from '../service';
 
 const plans = mealPlanRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<MealPlan[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<MealPlan[]>>;
   insert: jest.Mock<(plan: MealPlan) => Promise<MealPlan>>;
 };
 const meals = mealRepository as unknown as {

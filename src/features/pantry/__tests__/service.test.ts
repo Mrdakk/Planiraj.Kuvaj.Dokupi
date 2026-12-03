@@ -73,11 +73,11 @@ describe('sortPantryItemsByIngredientName', () => {
 });
 
 const resolve = resolveOrCreateIngredient as unknown as jest.Mock<
-  (...args: never[]) => Promise<{ ingredient: Ingredient; isNew: boolean; aliases: string[] }>
+  (...args: unknown[]) => Promise<{ ingredient: Ingredient; isNew: boolean; aliases: string[] }>
 >;
 const pantry = pantryItemRepository as unknown as {
   insert: jest.Mock<(item: PantryItem) => Promise<PantryItem>>;
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<PantryItem[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<PantryItem[]>>;
 };
 const ingredientsRepo = ingredientRepository as unknown as {
   update: jest.Mock<(item: Ingredient) => Promise<Ingredient>>;

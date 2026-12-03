@@ -22,7 +22,14 @@ import { IngredientEditActions } from '@/features/ingredients/IngredientEditActi
 import { IngredientPickerSheet } from '@/features/ingredients/IngredientPickerSheet';
 import { IngredientRenameSheet } from '@/features/ingredients/IngredientRenameSheet';
 import { createRecipeWithIngredients, type RecipeIngredientInput } from '@/features/recipes/service';
-import { importRecipeFromText, importRecipeFromUrl, type ImportedRecipe } from '@/features/recipes/importFromUrl';
+import { useCaptionReader } from '@/features/recipes/CaptionReader';
+import {
+  importRecipeFromCaption,
+  importRecipeFromText,
+  importRecipeFromUrl,
+  type ImportedRecipe,
+} from '@/features/recipes/importFromUrl';
+import { socialPlatform, type SocialPlatform } from '@/features/recipes/socialCaption';
 import { useIngredients } from '@/hooks/useIngredients';
 import { invalidateAfterRecipeChange } from '@/hooks/invalidate';
 import { formatAmount } from '@/lib/formatQuantity';
@@ -35,6 +42,16 @@ const MODES = [
   { value: 'Link', label: 'Link' },
   { value: 'Tekst', label: 'Tekst' },
 ] as const;
+
+const PLATFORM_NAMES: Record<SocialPlatform, string> = {
+  tiktok: 'TikTok',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+};
+
+function captionMissingMessage(platform: SocialPlatform): string {
+  return `Opis te ${PLATFORM_NAMES[platform]} objave nije mogao da se pročita. Otvori objavu u aplikaciji, kopiraj opis i nalepi ga ovde.`;
+}
 
 function previewFacts(recipe: ImportedRecipe): HeroFact[] {
   return [
@@ -60,6 +77,7 @@ export default function ImportRecipeScreen() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  const captionReader = useCaptionReader();
 
   // A link copied in another app (TikTok, a site) is filled in for you.
   useEffect(() => {
@@ -78,13 +96,24 @@ export default function ImportRecipeScreen() {
 
   const selected = preview && selectedIndex !== null ? preview.ingredients[selectedIndex] : null;
 
+  /** Social posts are read on the phone, since their sites no longer answer a server. */
+  const importLink = async (link: string): Promise<ImportedRecipe | null> => {
+    const platform = socialPlatform(link);
+    if (!platform || !captionReader.available) return importRecipeFromUrl(link);
+    const caption = await captionReader.read(link, platform);
+    if (caption) return importRecipeFromCaption(caption, link);
+    setMode('Tekst');
+    setError(captionMissingMessage(platform));
+    return null;
+  };
+
   const handleRead = async () => {
     setLoading(true);
     setPreview(null);
     setSelectedIndex(null);
     try {
-      const imported =
-        mode === 'Tekst' ? await importRecipeFromText(text) : await importRecipeFromUrl(url);
+      const imported = mode === 'Tekst' ? await importRecipeFromText(text) : await importLink(url.trim());
+      if (!imported) return;
       setPreview({
         ...imported,
         ingredients: imported.ingredients.map((item) => ({
@@ -220,9 +249,9 @@ export default function ImportRecipeScreen() {
           {mode === 'Link' ? (
             <>
               <Text style={styles.help}>
-                Nalepi link recepta, javni TikTok, Reels ili Shorts. Radi kad su sastojci na stranici, u
-                opisu ili u titlovima. Prvo ćeš videti pregled, pa tek onda biraš da sačuvaš. Kuhinja se
-                ne menja.
+                Nalepi link recepta ili javne objave sa TikTok-a, Instagrama, Facebook-a ili YouTube-a.
+                Radi kad su sastojci na stranici, u opisu ili u titlovima. Prvo ćeš videti pregled, pa tek
+                onda biraš da sačuvaš. Kuhinja se ne menja.
               </Text>
               <Input
                 label="Link"
@@ -260,6 +289,7 @@ export default function ImportRecipeScreen() {
           />
         </FormScroll>
       )}
+      {captionReader.element}
       <IngredientPickerSheet
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}

@@ -70,12 +70,12 @@ const recipes = recipeRepository as unknown as {
 
 const recipeIngredients = recipeIngredientRepository as unknown as {
   insert: jest.Mock<(item: RecipeIngredient) => Promise<RecipeIngredient>>;
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<RecipeIngredient[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<RecipeIngredient[]>>;
   delete: jest.Mock<(id: string) => Promise<void>>;
 };
 
 const pantry = pantryItemRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<unknown[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<unknown[]>>;
   insert: jest.Mock<(item: unknown) => Promise<unknown>>;
 };
 
@@ -87,12 +87,12 @@ const ingredients = ingredientRepository as unknown as {
 };
 
 const aliases = ingredientAliasRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<unknown[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<unknown[]>>;
   insert: jest.Mock<(row: unknown) => Promise<unknown>>;
 };
 
 const normalize = normalizeIngredientName as unknown as jest.Mock<
-  (...args: never[]) => Promise<{
+  (...args: unknown[]) => Promise<{
     ingredient: Ingredient | null;
     aliases: string[];
     confidence: 'exact' | 'none';

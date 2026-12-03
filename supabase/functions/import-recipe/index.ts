@@ -57,13 +57,6 @@ Vrati SAMO validan JSON, bez markdowna i bez objašnjenja.
 JSON šema:
 ${RECIPE_JSON_SCHEMA}`;
 
-const VISIT_SYSTEM_PROMPT = `Ti si parser recepata za srpsku kuhinju.
-Otvori dati URL alatom visit_website i izvuci JEDAN recept.
-Vrati SAMO validan JSON, bez markdowna i bez objašnjenja.
-
-JSON šema:
-${RECIPE_JSON_SCHEMA}`;
-
 const EMOJI_SYSTEM_PROMPT = `Ti biraš JEDAN food emoji za svaki naziv recepta.
 Vrati SAMO validan JSON, bez markdowna i bez objašnjenja.
 
@@ -249,22 +242,6 @@ async function groqParseMaterial(groqKey: string, material: string) {
   });
 }
 
-async function groqVisitWebsite(groqKey: string, url: string) {
-  return groqChat(groqKey, {
-    model: 'groq/compound-mini',
-    temperature: 0.1,
-    messages: [
-      { role: 'system', content: VISIT_SYSTEM_PROMPT },
-      { role: 'user', content: `Otvori ovaj link i izvuci recept: ${url}` },
-    ],
-    compound_custom: {
-      tools: {
-        enabled_tools: ['visit_website'],
-      },
-    },
-  });
-}
-
 async function fetchRecipePage(url: string): Promise<{ ok: true; html: string } | { ok: false; status: number }> {
   try {
     const response = await fetch(url, {
@@ -374,22 +351,12 @@ async function handleImportUrl(groqKey: string, url: string) {
     }
   }
 
-  const visited = await groqVisitWebsite(groqKey, url);
-  if (!visited.ok) {
-    return groqErrorResponse(
-      visited.status,
-      visited.errorMessage || 'Groq nije uspeo da pročita stranicu.'
-    );
-  }
-  if (!visited.content) {
-    return jsonResponse({ error: 'Groq nije vratio sadržaj recepta.' }, 502);
-  }
-
-  const parsed = recipeFromGroq(visited.content);
-  if (parsed) return jsonResponse({ recipe: parsed });
-
+  // Groq shut down groq/compound-mini, which used to open such pages itself.
   return jsonResponse(
-    { error: 'Nije mogao da se pročita recept sa te stranice. Probaj drugi link ili unesi recept ručno.' },
+    {
+      error:
+        'Nije mogao da se pročita recept sa te stranice. Kopiraj tekst recepta i nalepi ga u Tekst, ili unesi recept ručno.',
+    },
     422
   );
 }

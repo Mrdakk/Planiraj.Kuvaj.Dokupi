@@ -3,6 +3,7 @@ import { classifyImportedCategory } from '@/features/recipes/classification';
 import { normalizeRecipeEmoji } from '@/constants/emojis';
 import { allUnits, type Unit } from '@/constants/units';
 import type { CreateRecipeInput } from '@/features/recipes/service';
+import { captionMaterial } from '@/features/recipes/socialCaption';
 
 export interface ImportedRecipe extends CreateRecipeInput {
   sourceUrl?: string;
@@ -176,6 +177,11 @@ export async function importRecipeFromUrl(url: string): Promise<ImportedRecipe> 
     throw new Error('Unesi ispravan link (http ili https).');
   }
   return invokeImportRecipe({ url: trimmed }, trimmed);
+}
+
+/** A post's caption read on the phone; the recipe keeps the post as its source. */
+export async function importRecipeFromCaption(caption: string, sourceUrl: string): Promise<ImportedRecipe> {
+  return invokeImportRecipe({ text: captionMaterial(sourceUrl, caption) }, sourceUrl);
 }
 
 export async function importRecipeFromText(text: string): Promise<ImportedRecipe> {

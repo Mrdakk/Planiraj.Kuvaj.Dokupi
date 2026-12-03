@@ -38,11 +38,11 @@ import { resolveOrCreateIngredient } from '@/features/recipes/service';
 import { addPurchasedQuantity, purchaseCheckedItems } from '../purchase';
 
 const resolveIngredient = resolveOrCreateIngredient as unknown as jest.Mock<
-  (...args: never[]) => Promise<{ ingredient: Ingredient }>
+  (...args: unknown[]) => Promise<{ ingredient: Ingredient }>
 >;
 
 const pantry = pantryItemRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<PantryItem[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<PantryItem[]>>;
   insert: jest.Mock<(item: PantryItem) => Promise<PantryItem>>;
   update: jest.Mock<(item: PantryItem) => Promise<PantryItem>>;
 };
