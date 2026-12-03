@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
 import * as Network from 'expo-network';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { Input } from '@/components/ui/Input';
 import { colors, radii, spacing, typography } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useAppStore } from '@/store/appStore';
 import { createHousehold, joinHousehold } from './service';
-import { StarterRecipesScreen } from './StarterRecipesScreen';
 import { parseJoinPayload } from './membership';
 
 const LOGO = require('../../../assets/icon.png') as number;
 
-type Step = 'name' | 'choice' | 'scan' | 'starter';
+/** The button under the field stays visible while typing. */
+const BUTTON_BELOW = 80;
+
+type Step = 'name' | 'choice' | 'scan';
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -80,7 +83,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     setError(null);
     try {
       await createHousehold(name);
-      setStep('starter');
+      onComplete();
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : 'Kreiranje porodice nije uspelo.');
     } finally {
@@ -123,10 +126,6 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     }
   };
 
-  if (step === 'starter') {
-    return <StarterRecipesScreen onDone={onComplete} />;
-  }
-
   if (blocker && step !== 'name') {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -144,102 +143,100 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {step === 'name' ? (
-            <View style={styles.content}>
-              <Brand />
-              <Text style={styles.title}>Ko kuva ovde?</Text>
-              <Text style={styles.subtitle}>
-                Unesi ime. Ako se kasnije vratiš na porodicu, isto ime te vraća na tvoj nalog.
-              </Text>
-              <Input
-                label="Ime"
-                value={name}
-                onChangeText={setName}
-                autoCapitalize="words"
-                autoCorrect={false}
-                placeholder="npr. Mama"
-              />
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-              <Button title="Nastavi" onPress={goToChoice} disabled={busy} />
-            </View>
-          ) : null}
+      <FormScroll revealBelow={BUTTON_BELOW}>
+        {step === 'name' ? (
+          <View style={styles.content}>
+            <Brand />
+            <Text style={styles.title}>Ko kuva ovde?</Text>
+            <Text style={styles.subtitle}>
+              Unesi ime. Ako se kasnije vratiš na porodicu, isto ime te vraća na tvoj nalog.
+            </Text>
+            <Input
+              label="Ime"
+              value={name}
+              onChangeText={setName}
+              autoCapitalize="words"
+              autoCorrect={false}
+              placeholder="npr. Mama"
+            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Button title="Nastavi" onPress={goToChoice} disabled={busy} />
+          </View>
+        ) : null}
 
-          {step === 'choice' ? (
-            <View style={styles.content}>
-              <Brand />
-              <Text style={styles.title}>Porodica</Text>
-              <Text style={styles.subtitle}>Zdravo, {name.trim()}. Nova kuhinja ili se pridružuješ postojećoj?</Text>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-              <Button title="Nova porodica" icon="home-outline" onPress={() => void submitCreate()} loading={busy} />
-              <Button
-                title="Pridruži se (QR)"
-                icon="qr-code-outline"
-                variant="secondary"
-                onPress={() => {
-                  setError(null);
-                  handledScan.current = false;
-                  setStep('scan');
-                }}
-                disabled={busy}
-              />
-              <Button title="Nazad" variant="ghost" onPress={() => setStep('name')} disabled={busy} />
-            </View>
-          ) : null}
+        {step === 'choice' ? (
+          <View style={styles.content}>
+            <Brand />
+            <Text style={styles.title}>Porodica</Text>
+            <Text style={styles.subtitle}>Zdravo, {name.trim()}. Nova kuhinja ili se pridružuješ postojećoj?</Text>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Button title="Nova porodica" icon="home-outline" onPress={() => void submitCreate()} loading={busy} />
+            <Button
+              title="Pridruži se (QR)"
+              icon="qr-code-outline"
+              variant="secondary"
+              onPress={() => {
+                setError(null);
+                handledScan.current = false;
+                setStep('scan');
+              }}
+              disabled={busy}
+            />
+            <Button title="Nazad" variant="ghost" onPress={() => setStep('name')} disabled={busy} />
+          </View>
+        ) : null}
 
-          {step === 'scan' ? (
-            <View style={styles.scanWrap}>
-              <Text style={styles.title}>Skeniraj QR porodice</Text>
-              <Text style={styles.subtitle}>Ako kamera ne radi, unesi kod ispod.</Text>
+        {step === 'scan' ? (
+          <View style={styles.scanWrap}>
+            <Text style={styles.title}>Skeniraj QR porodice</Text>
+            <Text style={styles.subtitle}>Ako kamera ne radi, unesi kod ispod.</Text>
 
-              {!permission?.granted ? (
-                <View style={styles.permission}>
-                  <Text style={styles.subtitle}>
-                    {permission && !permission.canAskAgain
-                      ? 'Kamera je isključena za ovu aplikaciju. Uključi je u podešavanjima telefona ili unesi kod ispod.'
-                      : 'Treba nam kamera samo za QR kod.'}
-                  </Text>
-                  {permission && !permission.canAskAgain ? (
-                    <Button title="Otvori podešavanja" onPress={() => void Linking.openSettings()} />
-                  ) : (
-                    <Button title="Dozvoli kameru" onPress={() => void requestPermission()} />
-                  )}
-                </View>
-              ) : (
-                <CameraView
-                  style={styles.camera}
-                  facing="back"
-                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                  onBarcodeScanned={({ data }) => {
-                    if (handledScan.current || busy) return;
-                    handledScan.current = true;
-                    void submitJoin(data);
-                  }}
-                />
-              )}
-
-              <View style={styles.manual}>
-                <Input
-                  label="Kod porodice"
-                  value={manualCode}
-                  onChangeText={setManualCode}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  placeholder="UUID ili planirajkuvajdokupi://join/…"
-                />
-                {error ? <Text style={styles.error}>{error}</Text> : null}
-                <Button
-                  title="Pridruži se kodom"
-                  onPress={() => void submitJoin(manualCode)}
-                  loading={busy}
-                />
-                <Button title="Nazad" variant="ghost" onPress={() => setStep('choice')} disabled={busy} />
+            {!permission?.granted ? (
+              <View style={styles.permission}>
+                <Text style={styles.subtitle}>
+                  {permission && !permission.canAskAgain
+                    ? 'Kamera je isključena za ovu aplikaciju. Uključi je u podešavanjima telefona ili unesi kod ispod.'
+                    : 'Treba nam kamera samo za QR kod.'}
+                </Text>
+                {permission && !permission.canAskAgain ? (
+                  <Button title="Otvori podešavanja" onPress={() => void Linking.openSettings()} />
+                ) : (
+                  <Button title="Dozvoli kameru" onPress={() => void requestPermission()} />
+                )}
               </View>
+            ) : (
+              <CameraView
+                style={styles.camera}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={({ data }) => {
+                  if (handledScan.current || busy) return;
+                  handledScan.current = true;
+                  void submitJoin(data);
+                }}
+              />
+            )}
+
+            <View style={styles.manual}>
+              <Input
+                label="Kod porodice"
+                value={manualCode}
+                onChangeText={setManualCode}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="UUID ili planirajkuvajdokupi://join/…"
+              />
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <Button
+                title="Pridruži se kodom"
+                onPress={() => void submitJoin(manualCode)}
+                loading={busy}
+              />
+              <Button title="Nazad" variant="ghost" onPress={() => setStep('choice')} disabled={busy} />
             </View>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </View>
+        ) : null}
+      </FormScroll>
     </SafeAreaView>
   );
 }
@@ -259,12 +256,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  scroll: {
-    flexGrow: 1,
   },
   content: {
     flexGrow: 1,

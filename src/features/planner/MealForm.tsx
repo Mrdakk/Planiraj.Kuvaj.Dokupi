@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { colors, spacing, typography } from '@/constants/theme';
 import { Button } from '@/components/ui/Button';
 import { ChipRow } from '@/components/ui/ChipRow';
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
 import { DateField } from '@/components/ui/DateField';
 import { Field } from '@/components/ui/Field';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { Input } from '@/components/ui/Input';
 import { RecipePickerField } from '@/components/ui/RecipePickerField';
 import { mealTypes, type MealType } from '@/constants/categories';
@@ -81,11 +82,8 @@ export function MealForm({
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <>
+      <FormScroll contentContainerStyle={styles.content}>
         {hideRecipePicker ? (
           recipe ? <Text style={styles.recipeName}>{recipe.name}</Text> : null
         ) : (
@@ -131,7 +129,7 @@ export function MealForm({
         <Input label="Napomena" value={notes} onChangeText={setNotes} multiline />
 
         <Button title={submitLabel} onPress={handleSubmit} loading={saving} disabled={!canSubmit} />
-      </ScrollView>
+      </FormScroll>
 
       <ConfirmSheet
         visible={error !== null}
@@ -143,14 +141,11 @@ export function MealForm({
         onConfirm={() => setError(null)}
         onCancel={() => setError(null)}
       />
-    </KeyboardAvoidingView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   content: {
     padding: spacing.lg,
     paddingTop: spacing.sm,

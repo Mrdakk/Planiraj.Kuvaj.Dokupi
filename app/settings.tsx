@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Stack } from 'expo-router';
 import appConfig from '../app.json';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,7 +20,7 @@ import { usePreferences } from '@/store/preferences';
 import { useAppStore, type AppState } from '@/store/appStore';
 import { autoSync } from '@/sync/runtime';
 import { getHouseholdState } from '@/features/household/state';
-import { buildJoinUrl, recoveryText } from '@/features/household/membership';
+import { buildJoinUrl } from '@/features/household/membership';
 import { networkLabel, syncStatusLabel } from '@/lib/networkCopy';
 import type { HouseholdState } from '@/types';
 
@@ -86,11 +87,15 @@ export default function SettingsScreen() {
     apply(value);
   };
 
-  const saveCode = () => {
+  /** Only the code, so it can be pasted straight into the field on the other phone. */
+  const copyCode = async () => {
     if (!household) return;
-    Share.share({ message: recoveryText(household.displayName, household.joinToken) }).catch(() =>
-      showToast({ message: 'Deljenje nije uspelo. Prepiši kod iznad.' })
-    );
+    try {
+      await Clipboard.setStringAsync(household.joinToken);
+      showToast({ message: 'Kod je kopiran' });
+    } catch {
+      showToast({ message: 'Kopiranje nije uspelo. Prepiši kod iznad.' });
+    }
   };
 
   const statusLabel = syncStatusLabel(syncStatus, isOnline);
@@ -125,7 +130,7 @@ export default function SettingsScreen() {
               <Text style={styles.hint}>
                 Menjaš telefon? Sačuvaj kod van njega. Uz isto ime vraća te na tvoje mesto u porodici.
               </Text>
-              <Button title="Sačuvaj kod" icon="share-outline" variant="secondary" onPress={saveCode} />
+              <Button title="Kopiraj kod" icon="copy-outline" variant="secondary" onPress={() => void copyCode()} />
             </Card>
           </View>
         ) : null}

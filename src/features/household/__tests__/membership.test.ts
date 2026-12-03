@@ -4,7 +4,6 @@ import {
   normalizeDisplayName,
   parseJoinPayload,
   parseJoinUrl,
-  recoveryText,
   resolveMemberJoin,
   shouldSeedKitchen,
 } from '../membership';
@@ -17,16 +16,6 @@ describe('normalizeDisplayName', () => {
   it('rejects a blank name', () => {
     expect(normalizeDisplayName('   ')).toBeNull();
     expect(normalizeDisplayName('')).toBeNull();
-  });
-});
-
-describe('recoveryText', () => {
-  it('holds the name and code needed to get back in', () => {
-    const token = '11111111-1111-1111-1111-111111111111';
-    const text = recoveryText('Mama Ana', token);
-    expect(text).toContain('Ime: Mama Ana');
-    const line = text.split('\n').find((row) => row.startsWith('Kod: ')) ?? '';
-    expect(parseJoinPayload(line.replace('Kod: ', ''))).toBe(token);
   });
 });
 

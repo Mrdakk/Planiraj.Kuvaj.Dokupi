@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { categoryEmojis } from '@/constants/categoryEmojis';
@@ -9,6 +9,7 @@ import { categoryTint } from '@/constants/tints';
 import { Button } from '@/components/ui/Button';
 import { DateField } from '@/components/ui/DateField';
 import { Field, FieldRow } from '@/components/ui/Field';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { Input } from '@/components/ui/Input';
 import { SelectField } from '@/components/ui/SelectField';
 import { ToggleRow } from '@/components/ui/ToggleRow';
@@ -97,7 +98,7 @@ export default function CreatePantryItemScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Dodaj namirnicu' }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.content}>
         <Input
           label="Naziv sastojka"
           value={name}
@@ -157,7 +158,7 @@ export default function CreatePantryItemScreen() {
           loading={loading}
           disabled={!canSubmit}
         />
-      </ScrollView>
+      </FormScroll>
       <ConfirmSheet
         visible={error !== null}
         title={error instanceof DuplicateKitchenItemError ? 'Već postoji' : 'Nije sačuvano'}

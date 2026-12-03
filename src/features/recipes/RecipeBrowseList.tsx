@@ -105,6 +105,8 @@ export function RecipeBrowseList({
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled
           showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
           renderSectionHeader={({ section }) => (
             <SectionTitle inset style={styles.sectionTitle}>
               {section.title}

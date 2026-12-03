@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardInset } from '@/components/ui/KeyboardInset';
 import { colors, hit, layout, radii, shadows, spacing, typography } from '@/constants/theme';
 
 interface ToastOptions {
@@ -28,6 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const shown = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
 
   const hide = useCallback(() => {
     Animated.timing(shown, { toValue: 0, duration: 160, useNativeDriver: NATIVE }).start(() => setToast(null));
@@ -59,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           style={[
             styles.wrap,
             {
-              bottom: insets.bottom + layout.tabBarHeight + spacing.md,
+              bottom: Math.max(insets.bottom + layout.tabBarHeight, keyboard) + spacing.md,
               opacity: shown,
               transform: [{ translateY }],
             },

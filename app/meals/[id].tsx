@@ -23,7 +23,7 @@ import { StepperRow } from '@/components/ui/Stepper';
 import { useToast } from '@/components/ui/Toast';
 import { mealTypes, type MealType } from '@/constants/categories';
 import { getRecipeEmoji } from '@/constants/emojis';
-import { colors, layout, mealColors, spacing, typography } from '@/constants/theme';
+import { colors, mealColors, spacing, typography } from '@/constants/theme';
 import { buildMealCookView } from '@/features/cooking/cookView';
 import { CookMealSheet } from '@/features/cooking/CookMealSheet';
 import { IngredientStockList, useIngredientStock } from '@/features/cooking/IngredientStockList';
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: layout.actionBarClearance,
+    paddingBottom: spacing.xxxl,
     gap: spacing.xl,
   },
   servings: {

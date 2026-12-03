@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { colors, spacing } from '@/constants/theme';
@@ -11,6 +11,7 @@ import { DateField } from '@/components/ui/DateField';
 import { Input } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Field, FieldRow } from '@/components/ui/Field';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { HeroHeader } from '@/components/ui/HeroHeader';
 import { IconButton } from '@/components/ui/IconButton';
 import { SkeletonList } from '@/components/ui/SkeletonList';
@@ -176,7 +177,7 @@ export default function PantryItemDetailScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.content}>
         <HeroHeader
           emoji={getIngredientEmoji(name, ingredient?.category, ingredient?.emoji, ingredient?.emojiSource)}
           tint={categoryTint(ingredient?.category)}
@@ -248,7 +249,7 @@ export default function PantryItemDetailScreen() {
           loading={saving}
           disabled={!!quantityError}
         />
-      </ScrollView>
+      </FormScroll>
       <ActionMenuSheet
         visible={menuOpen}
         title={sentenceCase(name)}

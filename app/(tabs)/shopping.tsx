@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { ChipWrap } from '@/components/ui/ChipRow';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FormScroll } from '@/components/ui/FormScroll';
 import { noWebOutline } from '@/components/ui/Input';
+import { useKeyboardInset } from '@/components/ui/KeyboardInset';
 import { ListGroup } from '@/components/ui/ListGroup';
 import { ListRow } from '@/components/ui/ListRow';
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -53,10 +55,15 @@ import type { Ingredient, ShoppingItem } from '@/types';
 /** Items this old are marked, so leftovers from an earlier shopping stand out. */
 const OLD_ITEM_MS = 3 * 24 * 60 * 60 * 1000;
 
+/** Quick add shows what it understood and "Dodaj" under the field, so they stay visible too. */
+const QUICK_PREVIEW_HEIGHT = 170;
+
 const STAVKE: [string, string, string] = ['stavka', 'stavke', 'stavki'];
 
 export default function ShoppingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const queryClient = useQueryClient();
   const showToast = useToast();
   const { data: items, isLoading } = useShoppingItems();
@@ -222,10 +229,10 @@ export default function ShoppingScreen() {
       {isLoading ? (
         <SkeletonList />
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.content, inCart.length > 0 && styles.contentWithBar]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        <FormScroll
+          contentContainerStyle={styles.content}
+          spaceBelow={layout.tabBarHeight + insets.bottom}
+          revealBelow={QUICK_PREVIEW_HEIGHT}
         >
           {needs.length > 0 ? (
             <View style={styles.needs}>
@@ -349,10 +356,10 @@ export default function ShoppingScreen() {
               {cartOpen ? <ListGroup style={styles.group}>{inCart.map(renderItem)}</ListGroup> : null}
             </View>
           ) : null}
-        </ScrollView>
+        </FormScroll>
       )}
 
-      {inCart.length > 0 ? (
+      {inCart.length > 0 && keyboard === 0 ? (
         <BottomBar>
           <Button
             title={`Završi kupovinu (${inCart.length})`}
@@ -385,9 +392,6 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingBottom: spacing.xxxl,
-  },
-  contentWithBar: {
-    paddingBottom: layout.actionBarClearance,
   },
   needs: {
     marginHorizontal: spacing.lg,

@@ -15,7 +15,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SkeletonList } from '@/components/ui/SkeletonList';
 import { StepList } from '@/components/ui/StepList';
 import { getRecipeEmoji } from '@/constants/emojis';
-import { colors, layout, spacing, typography } from '@/constants/theme';
+import { colors, spacing, typography } from '@/constants/theme';
 import { recipeTint } from '@/constants/tints';
 import { IngredientStockList, useIngredientStock } from '@/features/cooking/IngredientStockList';
 import { AddToPlanSheet } from '@/features/planner/AddToPlanSheet';
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: layout.actionBarClearance,
+    paddingBottom: spacing.xxxl,
     gap: spacing.xl,
   },
   body: {

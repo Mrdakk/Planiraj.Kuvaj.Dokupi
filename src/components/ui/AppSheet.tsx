@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
+  BackHandler,
   Easing,
-  KeyboardAvoidingView,
-  Modal,
+  Keyboard,
   PanResponder,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -18,6 +17,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { borderRadius, colors, iconSize, layout, radii, shadows, spacing, typography } from '@/constants/theme';
 import { Button, type ButtonVariant } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { useKeyboardInset } from '@/components/ui/KeyboardInset';
+import { RevealScroll } from '@/components/ui/RevealScroll';
+import { SheetPortal } from '@/components/ui/SheetHost';
 
 const NATIVE = Platform.OS !== 'web';
 /** Dragging the header this far down, or flicking it, closes the sheet. */
@@ -53,10 +55,12 @@ interface AppSheetProps extends SheetContent {
 
 /**
  * The one popup of the app. The dim fades in place while the sheet slides, the header can
- * be dragged down to close, and content stays as it was while the sheet slides away.
+ * be dragged down to close, and content stays as it was while the sheet slides away. It
+ * stands on the keyboard while one is open and above the system buttons otherwise.
  */
 export function AppSheet({ visible, onClose, onExited, ...content }: AppSheetProps) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const window = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const progress = useRef(new Animated.Value(0)).current;
@@ -70,6 +74,22 @@ export function AppSheet({ visible, onClose, onExited, ...content }: AppSheetPro
 
   const live = useRef({ visible, onClose, onExited });
   live.current = { visible, onClose, onExited };
+
+  useEffect(() => {
+    if (!visible) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      live.current.onClose();
+      return true;
+    });
+    return () => back.remove();
+  }, [visible]);
+
+  // A keyboard left over from the screen below would cover the sheet, and the other way round.
+  const wasVisible = useRef(false);
+  useEffect(() => {
+    if (wasVisible.current !== visible) Keyboard.dismiss();
+    wasVisible.current = visible;
+  }, [visible]);
 
   useEffect(() => {
     if (visible && !mounted) {
@@ -129,80 +149,63 @@ export function AppSheet({ visible, onClose, onExited, ...content }: AppSheetPro
   const hasHeadingText = title.length > 0;
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-      presentationStyle="overFullScreen"
-    >
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <SheetPortal>
+      <View
+        style={[styles.root, { paddingTop: insets.top + spacing.xxl, paddingBottom: keyboard }]}
+        pointerEvents={visible ? 'auto' : 'none'}
       >
-        <View style={styles.root} pointerEvents={visible ? 'auto' : 'none'}>
-          <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-            <Pressable
-              style={styles.flex}
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Zatvori"
-            />
-          </Animated.View>
-          <Animated.View
-            onLayout={(event) => height.setValue(event.nativeEvent.layout.height)}
-            accessibilityViewIsModal
-            style={[
-              styles.sheet,
-              {
-                maxHeight: window.height - insets.top - spacing.xxl,
-                paddingBottom: Math.max(insets.bottom, spacing.sm) + spacing.sm,
-                transform: [{ translateY }],
-              },
-            ]}
-          >
-            <View {...pan.panHandlers} style={styles.grip}>
-              <View style={styles.handle} />
-              <View style={styles.heading}>
-                {emoji || icon ? (
-                  <View style={[styles.icon, { backgroundColor: palette.bg }]}>
-                    {emoji ? (
-                      <Text style={styles.emoji}>{emoji}</Text>
-                    ) : (
-                      <Ionicons name={icon} size={iconSize.md} color={palette.fg} />
-                    )}
-                  </View>
-                ) : null}
-                <View style={styles.headingText}>
-                  {hasHeadingText ? (
-                    <Text style={styles.title} accessibilityRole="header">
-                      {title}
-                    </Text>
-                  ) : null}
-                  {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <Animated.View style={[styles.backdrop, { opacity: progress }]}>
+          <Pressable
+            style={styles.flex}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Zatvori"
+          />
+        </Animated.View>
+        <Animated.View
+          onLayout={(event) => height.setValue(event.nativeEvent.layout.height)}
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            {
+              paddingBottom: keyboard > 0 ? spacing.md : Math.max(insets.bottom, spacing.sm) + spacing.sm,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <View {...pan.panHandlers} style={styles.grip}>
+            <View style={styles.handle} />
+            <View style={styles.heading}>
+              {emoji || icon ? (
+                <View style={[styles.icon, { backgroundColor: palette.bg }]}>
+                  {emoji ? (
+                    <Text style={styles.emoji}>{emoji}</Text>
+                  ) : (
+                    <Ionicons name={icon} size={iconSize.md} color={palette.fg} />
+                  )}
                 </View>
-                <IconButton icon="close" label="Zatvori prozor" variant="soft" size="sm" onPress={onClose} />
+              ) : null}
+              <View style={styles.headingText}>
+                {hasHeadingText ? (
+                  <Text style={styles.title} accessibilityRole="header">
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
               </View>
+              <IconButton icon="close" label="Zatvori prozor" variant="soft" size="sm" onPress={onClose} />
             </View>
-            {header ? <View style={styles.header}>{header}</View> : null}
-            {children ? (
-              <ScrollView
-                style={styles.body}
-                contentContainerStyle={styles.bodyContent}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                bounces={false}
-              >
-                {children}
-              </ScrollView>
-            ) : null}
-            {footer ? <View style={styles.footerWrap}>{footer}</View> : null}
-          </Animated.View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+          </View>
+          {header ? <View style={styles.header}>{header}</View> : null}
+          {children ? (
+            <RevealScroll style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
+              {children}
+            </RevealScroll>
+          ) : null}
+          {footer ? <View style={styles.footerWrap}>{footer}</View> : null}
+        </Animated.View>
+      </View>
+    </SheetPortal>
   );
 }
 

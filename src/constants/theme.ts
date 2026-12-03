@@ -133,8 +133,6 @@ export const layout = {
   rowHeight: 64,
   /** Bottom list padding so the last row clears the floating button. */
   fabClearance: 96,
-  /** Bottom padding for a screen with a pinned action bar. */
-  actionBarClearance: 112,
   /** Emoji tile size in list rows. */
   listEmoji: 42,
   heroEmoji: 84,
