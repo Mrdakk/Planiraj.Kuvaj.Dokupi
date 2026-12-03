@@ -42,9 +42,18 @@ const RECIPE_JSON_SCHEMA = `{
 }
 
 Pravila:
-- Jezik: srpski.
+- Jezik: SVE tekstualne vrednosti (name, description, category, steps, notes, rawName i notes sastojaka)
+  piši na srpskom jeziku, latinicom, bez obzira na jezik materijala.
+- Ako je materijal na drugom jeziku (turski, engleski, nemački, ruski…) ili na ćirilici, prevedi ga.
+  Ne ostavljaj nijednu reč na stranom jeziku i ne piši original u zagradi.
+- Namirnice nazovi kako se zovu u srpskoj prodavnici: "un" → "Brašno", "flour" → "Brašno",
+  "soğan" → "Crni luk", "Zwiebel" → "Crni luk", "yoğurt" → "Jogurt".
+- Ime jela prevedi ako ima srpski naziv ("mercimek çorbası" → "Čorba od sočiva"). Ako je to ustaljen
+  naziv bez prevoda (npr. menemen, baklava, tiramisu), zadrži ga, ali latinicom i srpskim pravopisom.
 - unit mora biti tačno jedna od: ${ALLOWED_UNITS.join(', ')}.
 - kašika = tbsp, kašičica = tsp, čen = čen belog luka, glavica = glavica luka.
+- Šolje i čaše pretvori u ml ili g: cup ≈ 240 ml, su bardağı ≈ 200 ml, çay bardağı ≈ 100 ml,
+  šolja ≈ 200 ml. "kom" je samo za ono što se broji na komad (jaje, luk, šargarepa).
 - quantity je broj (decimala je OK, npr. 0.5).
 - emoji je tačno jedan pictograph (npr. 🍲), bez teksta.
 - Nemoj da izmišljaš sastojke koji nisu u materijalu.
@@ -52,6 +61,7 @@ Pravila:
 
 const PARSE_SYSTEM_PROMPT = `Ti si parser recepata za srpsku kuhinju.
 Dobijaš JSON-LD nacrt ili običan tekst stranice. NE otvaraj URL.
+Recept uvek vraćaš na srpskom, latinicom: materijal na drugom jeziku prevodiš.
 Vrati SAMO validan JSON, bez markdowna i bez objašnjenja.
 
 JSON šema:
@@ -221,6 +231,15 @@ function isCompleteRecipe(recipe: Record<string, unknown>): boolean {
   return Boolean(name && ingredients.length > 0);
 }
 
+function holdsJson(content: string): boolean {
+  try {
+    extractJson(content);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function recipeFromGroq(content: string): Record<string, unknown> | null {
   try {
     const recipe = extractJson(content);
@@ -231,15 +250,21 @@ function recipeFromGroq(content: string): Record<string, unknown> | null {
 }
 
 async function groqParseMaterial(groqKey: string, material: string) {
-  return groqChat(groqKey, {
-    model: 'openai/gpt-oss-20b',
-    temperature: 0.1,
-    response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: PARSE_SYSTEM_PROMPT },
-      { role: 'user', content: material.slice(0, 14000) },
-    ],
-  });
+  // No JSON mode here: with it, Groq often rejected gpt-oss answers as empty
+  // (400 json_validate_failed). extractJson reads the JSON out of the answer instead.
+  const ask = () =>
+    groqChat(groqKey, {
+      model: 'openai/gpt-oss-120b',
+      reasoning_effort: 'low',
+      temperature: 0.1,
+      messages: [
+        { role: 'system', content: PARSE_SYSTEM_PROMPT },
+        { role: 'user', content: material.slice(0, 14000) },
+      ],
+    });
+
+  const first = await ask();
+  return first.ok && !holdsJson(first.content) ? ask() : first;
 }
 
 async function fetchRecipePage(url: string): Promise<{ ok: true; html: string } | { ok: false; status: number }> {
