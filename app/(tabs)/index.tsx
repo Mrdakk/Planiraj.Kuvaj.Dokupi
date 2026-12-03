@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -149,7 +149,7 @@ export default function PlanScreen() {
 
   // Dragging a meal to another day: day positions are kept in scroll-content coordinates,
   // so they stay valid while the list scrolls under the finger.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollOffset = useRef(0);
   const viewport = useRef({ top: 0, height: 0, content: 0 });
   const dayLayouts = useRef(new Map<string, { y: number; height: number }>());
@@ -175,7 +175,7 @@ export default function PlanScreen() {
     offset: () => scrollOffset.current,
     start: (meal) => {
       setDraggingDate(dateKey(meal.date));
-      (scrollRef.current as unknown as View | null)?.measureInWindow?.((_x, y, _w, height) => {
+      scrollRef.current?.measureInWindow((_x, y, _w, height) => {
         viewport.current = { ...viewport.current, top: y, height };
       });
     },

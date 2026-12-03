@@ -167,7 +167,7 @@ export default function KitchenScreen() {
                   <Button title="Spoji" onPress={() => setConfirmMerge(true)} style={styles.duplicateButton} />
                 </View>
               </Card>
-            ) : null
+            ) : undefined
           }
           renderSectionHeader={({ section }) => <SectionTitle inset>{section.title}</SectionTitle>}
           renderItem={({ item, index, section }) => {

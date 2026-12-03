@@ -60,25 +60,25 @@ const ingredients = ingredientRepository as unknown as {
   delete: jest.Mock<(id: string) => Promise<void>>;
 };
 const aliases = ingredientAliasRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<IngredientAlias[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<IngredientAlias[]>>;
   insert: jest.Mock<(row: IngredientAlias) => Promise<IngredientAlias>>;
   update: jest.Mock<(row: IngredientAlias) => Promise<IngredientAlias>>;
 };
 const recipes = recipeIngredientRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<RecipeIngredient[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<RecipeIngredient[]>>;
   update: jest.Mock<(row: RecipeIngredient) => Promise<RecipeIngredient>>;
 };
 const pantry = pantryItemRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<PantryItem[]>>;
+  findManyWhere: jest.Mock<(where: string, params: unknown[]) => Promise<PantryItem[]>>;
   update: jest.Mock<(row: PantryItem) => Promise<PantryItem>>;
   delete: jest.Mock<(id: string) => Promise<void>>;
 };
 const shopping = shoppingItemRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<ShoppingItem[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<ShoppingItem[]>>;
   update: jest.Mock<(row: ShoppingItem) => Promise<ShoppingItem>>;
 };
 const logs = consumptionLogRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<ConsumptionLog[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<ConsumptionLog[]>>;
   update: jest.Mock<(row: ConsumptionLog) => Promise<ConsumptionLog>>;
 };
 

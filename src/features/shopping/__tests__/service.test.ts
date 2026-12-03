@@ -44,12 +44,12 @@ import {
 } from '../service';
 
 const lists = shoppingListRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<ShoppingList[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<ShoppingList[]>>;
   insert: jest.Mock<(list: ShoppingList) => Promise<ShoppingList>>;
 };
 
 const items = shoppingItemRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<ShoppingItem[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<ShoppingItem[]>>;
   insert: jest.Mock<(item: ShoppingItem) => Promise<ShoppingItem>>;
   update: jest.Mock<(item: ShoppingItem) => Promise<ShoppingItem>>;
 };

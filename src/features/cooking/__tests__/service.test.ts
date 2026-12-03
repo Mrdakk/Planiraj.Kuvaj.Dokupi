@@ -37,7 +37,7 @@ import {
 import { buildConsumptionPreview, consumeMeal, displayIngredientName, unconsumeMeal } from '../service';
 
 const recipes = recipeIngredientRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<RecipeIngredient[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<RecipeIngredient[]>>;
 };
 const pantry = pantryItemRepository as unknown as {
   findAll: jest.Mock<() => Promise<PantryItem[]>>;
@@ -46,7 +46,7 @@ const pantry = pantryItemRepository as unknown as {
 };
 const logsRepo = consumptionLogRepository as unknown as {
   insert: jest.Mock<(log: ConsumptionLog) => Promise<ConsumptionLog>>;
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<ConsumptionLog[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<ConsumptionLog[]>>;
   delete: jest.Mock<(id: string) => Promise<void>>;
 };
 const meals = mealRepository as unknown as {

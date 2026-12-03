@@ -29,13 +29,13 @@ import { ensurePantryPresence, ensureKitchenItemsFromRecipes } from '../ensure';
 import type { Ingredient } from '@/types';
 
 const pantry = pantryItemRepository as unknown as {
-  findManyWhere: jest.Mock<(...args: never[]) => Promise<PantryItem[]>>;
-  findAll: jest.Mock<(...args: never[]) => Promise<PantryItem[]>>;
+  findManyWhere: jest.Mock<(...args: unknown[]) => Promise<PantryItem[]>>;
+  findAll: jest.Mock<(...args: unknown[]) => Promise<PantryItem[]>>;
   insert: jest.Mock<(item: PantryItem) => Promise<PantryItem>>;
 };
 
 const recipeIngredients = recipeIngredientRepository as unknown as {
-  findAll: jest.Mock<(...args: never[]) => Promise<{ ingredientId: string; unit: string }[]>>;
+  findAll: jest.Mock<(...args: unknown[]) => Promise<{ ingredientId: string; unit: string }[]>>;
 };
 
 const ingredients = ingredientRepository as unknown as {

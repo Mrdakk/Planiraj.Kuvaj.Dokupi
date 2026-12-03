@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import { useKeyboardInset } from '@/components/ui/KeyboardInset';
 import { scrollToReveal } from '@/components/ui/keyboardMath';
 import { spacing } from '@/constants/theme';
@@ -22,8 +22,8 @@ export function RevealScroll({
   ...rest
 }: RevealScrollProps) {
   const keyboard = useKeyboardInset();
-  const scroll = useRef<ScrollView>(null);
-  const content = useRef<View>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const content = useRef<ViewInstance>(null);
   const view = useRef({ offset: 0, height: 0 });
 
   const reveal = () => {
